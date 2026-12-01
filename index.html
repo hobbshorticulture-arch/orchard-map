@@ -1,0 +1,1400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1f3d2b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Orchard Map">
+<title>Orchard Map</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+/* Orchard Map page styles. Used only by sections/orchard-map.liquid on the page.orchard-map template. */
+:root{
+  --leaf:#1f3d2b;--leaf2:#2e5a3f;--apple:#c8322d;--apple2:#a82722;
+  --bg:#ffffff;--ink:#17201a;--muted:#5b695f;--line:#e2e7e2;--field:#f3f6f2;
+  --healthy:#3a9748;--watch:#d39317;--problem:#d0392a;--gone:#7b7873;
+  --shadow:0 6px 24px rgba(0,0,0,.22);
+  --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);
+  --sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);
+  color-scheme:light dark;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#151b17;--ink:#e8eee9;--muted:#9eaca2;--line:#2b352e;--field:#1e2721;--shadow:0 6px 24px rgba(0,0,0,.55)}
+}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:#0e1410;color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+#map{position:fixed;inset:0;background:#0e1410}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #ffcf3f;outline-offset:2px}
+[hidden]{display:none!important}
+
+/* top bar */
+.top{position:fixed;z-index:800;top:calc(var(--st) + 10px);left:calc(var(--sl) + 10px);right:calc(var(--sr) + 10px);display:flex;gap:8px;max-width:560px}
+.iconbtn{width:46px;height:46px;flex:none;display:grid;place-items:center;border:0;border-radius:14px;background:var(--bg);color:var(--ink);box-shadow:var(--shadow)}
+.iconbtn svg{width:22px;height:22px}
+.iconbtn.on{background:#2a7fff;color:#fff}
+.search{flex:1;display:flex;background:var(--bg);border-radius:14px;box-shadow:var(--shadow);overflow:hidden}
+.search input{flex:1;border:0;background:transparent;padding:0 14px;height:46px;font-size:16px;outline:none}
+.search button{border:0;background:var(--leaf);color:#fff;width:50px;display:grid;place-items:center}
+.search button svg{width:20px;height:20px}
+.results{position:fixed;z-index:801;top:calc(var(--st) + 62px);left:calc(var(--sl) + 64px);right:calc(var(--sr) + 10px);max-width:506px;margin:0;padding:6px;list-style:none;background:var(--bg);border-radius:14px;box-shadow:var(--shadow)}
+.results button{display:block;width:100%;text-align:left;border:0;background:none;padding:10px 12px;border-radius:10px;font-size:15px;line-height:1.35}
+.results button:hover{background:var(--field)}
+
+.mapbtns{position:fixed;z-index:700;right:calc(var(--sr) + 10px);top:calc(var(--st) + 66px);display:flex;flex-direction:column;gap:8px}
+@media (pointer:coarse),(max-width:600px){.fine-only{display:none!important}}
+
+.fab{position:fixed;z-index:700;left:50%;transform:translateX(-50%);bottom:calc(var(--sb) + 30px);height:56px;padding:0 26px 0 20px;border:0;border-radius:28px;background:var(--apple);color:#fff;font-weight:700;font-size:17px;display:flex;align-items:center;gap:8px;box-shadow:0 8px 24px rgba(120,20,15,.45)}
+.fab svg{width:22px;height:22px}
+.fab:active{background:var(--apple2)}
+
+.banner{position:fixed;z-index:810;left:50%;transform:translateX(-50%);bottom:calc(var(--sb) + 24px);width:min(520px,calc(100% - 20px));background:var(--leaf);color:#fff;border-radius:18px;padding:14px;box-shadow:var(--shadow)}
+.banner p{margin:0 0 10px;font-weight:600}
+.banner .row{display:flex;gap:8px;flex-wrap:wrap}
+.banner .btn{background:rgba(255,255,255,.14);color:#fff;border-color:transparent}
+.banner .btn.light{background:#fff;color:var(--leaf)}
+.adding .leaflet-container{cursor:crosshair}
+
+.welcome{position:fixed;z-index:690;left:50%;transform:translateX(-50%);bottom:calc(var(--sb) + 104px);width:min(400px,calc(100% - 24px));max-height:calc(100dvh - var(--st) - 200px);overflow-y:auto;background:var(--bg);border-radius:18px;padding:16px 18px;box-shadow:var(--shadow)}
+.welcome h2{margin:0 0 6px;font-size:19px}
+.welcome ol{margin:0 0 12px;padding-left:20px;color:var(--muted);font-size:15px}
+.tip{display:flex;gap:10px;align-items:flex-start;background:var(--field);border-radius:12px;padding:10px 12px;margin-bottom:12px}
+.tip svg{width:20px;height:20px;flex:none;margin-top:2px;color:var(--leaf2)}
+.tip p{margin:0;font-size:14px;line-height:1.45}
+.tip b{display:block}
+.back{display:inline-flex;align-items:center;min-height:44px;color:var(--leaf2);font-weight:600;text-decoration:none}
+@media (prefers-color-scheme:dark){.tip svg,.back{color:#9fd4ab}}
+
+/* buttons */
+.btn{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--field);font-weight:600;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn.primary{background:var(--leaf);border-color:var(--leaf);color:#fff}
+.btn.danger{color:var(--problem)}
+.btn.danger.solid{background:var(--problem);border-color:var(--problem);color:#fff}
+.btn.sm{min-height:38px;padding:0 12px;font-size:14px}
+.btn.block{width:100%;margin-top:8px}
+.btn svg{width:18px;height:18px}
+
+/* pins */
+.pinwrap{width:0!important;height:0!important;background:none;border:0}
+.pin{position:absolute;transform:translate(-50%,-50%);min-width:22px;height:22px;padding:0 5px;border-radius:11px;display:grid;place-items:center;font:700 10px/1 system-ui,sans-serif;color:#fff;background:var(--healthy);border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.55);white-space:nowrap;transition:transform .15s}
+.pin.s-watch{background:var(--watch)}.pin.s-problem{background:var(--problem)}.pin.s-gone{background:var(--gone)}
+.pin.sel{transform:translate(-50%,-50%) scale(1.3);box-shadow:0 0 0 3px #ffcf3f,0 2px 8px rgba(0,0,0,.6);z-index:1}
+.pin.moving{animation:bob 1s ease-in-out infinite}
+@keyframes bob{50%{transform:translate(-50%,-70%)}}
+@media (prefers-reduced-motion:reduce){.pin,.sheet,.drawer{transition:none!important;animation:none!important}}
+
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--muted)}
+.chip::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--healthy)}
+.chip.s-watch::before{background:var(--watch)}.chip.s-problem::before{background:var(--problem)}.chip.s-gone::before{background:var(--gone)}
+
+/* popup */
+.treepop .leaflet-popup-content-wrapper{padding:0;border-radius:16px;overflow:hidden;background:var(--bg);color:var(--ink)}
+.treepop .leaflet-popup-tip{background:var(--bg)}
+.treepop .leaflet-popup-content{margin:0;width:240px!important;font-size:14px;line-height:1.4}
+.pop img{display:block;width:100%;height:170px;object-fit:cover;background:var(--field)}
+.pop .nophoto{height:64px;display:grid;place-items:center;background:var(--field);color:var(--muted);font-size:13px}
+.pop-b{padding:10px 12px 12px;display:grid;gap:4px}
+.pop-b strong{font-size:17px}
+.pop-b p{margin:2px 0 4px;color:var(--muted)}
+.pop-b .btn{margin-top:4px}
+.treepop a.leaflet-popup-close-button{color:#fff;text-shadow:0 1px 3px #000;font-size:22px;width:30px;height:30px}
+
+/* bottom sheet / side panel */
+.sheet{position:fixed;z-index:900;left:0;right:0;bottom:0;max-height:78dvh;display:flex;flex-direction:column;background:var(--bg);border-radius:20px 20px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.35);padding-bottom:var(--sb);animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.sheet-head{display:flex;align-items:flex-start;gap:10px;padding:14px 16px 10px;border-bottom:1px solid var(--line)}
+.sheet-head>div{flex:1}
+.sheet-head h2{margin:2px 0 0;font-size:24px;line-height:1.1;overflow-wrap:anywhere}
+.sheet-head .iconbtn{box-shadow:none;background:var(--field);width:42px;height:42px}
+.saved{font-size:12px;color:var(--muted);align-self:center;opacity:0;transition:opacity .3s}
+.saved.show{opacity:1}
+.sheet-body{overflow-y:auto;padding:4px 16px 20px;overscroll-behavior:contain}
+.sheet section{padding:14px 0;border-bottom:1px solid var(--line)}
+.sheet section:last-child{border-bottom:0}
+.sheet h3{margin:0 0 10px;font-size:15px}
+.photos{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px;margin-bottom:10px}
+.photos:empty{display:none}
+.photos button{flex:none;width:112px;height:112px;padding:0;border:0;border-radius:12px;overflow:hidden;background:var(--field);scroll-snap-align:start}
+.photos img{width:100%;height:100%;object-fit:cover;display:block}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row>.btn{flex:1}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fields label{display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--muted)}
+.fields .wide{grid-column:1/-1}
+input[type=text],input[type=search],input[type=date],textarea{width:100%;font-size:16px;border:1px solid var(--line);background:var(--field);border-radius:10px;padding:10px 12px;color:var(--ink)}
+textarea{resize:vertical;min-height:70px}
+.status{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.status button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--field);font-size:13px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:5px;padding:0 4px}
+.status button::before{content:"";width:9px;height:9px;border-radius:50%;flex:none;background:var(--c)}
+.status button[aria-checked=true]{background:var(--c);border-color:var(--c);color:#fff}
+.status button[aria-checked=true]::before{background:#fff}
+#noteForm{display:grid;gap:8px}
+.notes{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:10px}
+.notes li{background:var(--field);border-radius:12px;padding:10px 12px;position:relative}
+.notes time{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:2px}
+.notes p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;padding-right:30px}
+.notes .x{position:absolute;top:6px;right:6px;width:34px;height:34px;border:0;background:none;color:var(--muted);font-size:20px;border-radius:8px}
+.empty{color:var(--muted);font-size:14px;margin:8px 0 0}
+.coords{font-size:12px;color:var(--muted);margin:10px 0 0}
+
+/* drawer */
+.scrim{position:fixed;inset:0;z-index:950;background:rgba(0,0,0,.4)}
+.drawer{position:fixed;z-index:960;top:0;bottom:0;left:0;width:min(380px,90vw);background:var(--bg);display:flex;flex-direction:column;padding:calc(var(--st) + 12px) 16px calc(var(--sb) + 16px) calc(var(--sl) + 16px);box-shadow:var(--shadow);animation:slide .2s ease-out}
+@keyframes slide{from{transform:translateX(-30px);opacity:0}}
+.drawer-head{display:flex;align-items:center;justify-content:space-between}
+.drawer-head h2{margin:0;font-size:22px;color:var(--leaf)}
+@media (prefers-color-scheme:dark){.drawer-head h2{color:#9fd4ab}}
+.drawer-head .iconbtn{box-shadow:none;background:var(--field)}
+.drawer-scroll{overflow-y:auto;flex:1;margin-top:8px}
+.summary{color:var(--muted);font-size:14px;margin:4px 0 10px}
+.treelist{list-style:none;margin:10px 0 0;padding:0}
+.treelist button{width:100%;display:flex;align-items:center;gap:10px;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:10px 4px;min-height:52px}
+.treelist .dot{width:12px;height:12px;border-radius:50%;flex:none;background:var(--healthy)}
+.treelist .s-watch{background:var(--watch)}.treelist .s-problem{background:var(--problem)}.treelist .s-gone{background:var(--gone)}
+.treelist b{display:block}
+.treelist small{color:var(--muted)}
+.drawer h3{font-size:15px;margin:22px 0 4px}
+.small{font-size:13px;color:var(--muted);margin:4px 0}
+.switch{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px}
+.switch input{width:22px;height:22px;accent-color:var(--leaf)}
+
+/* lightbox, dialog, toast */
+.lightbox{position:fixed;inset:0;z-index:1000;background:#000;display:flex;flex-direction:column;padding:var(--st) var(--sr) var(--sb) var(--sl)}
+.lightbox img{flex:1;min-height:0;width:100%;object-fit:contain}
+.lb-bar{display:flex;align-items:center;gap:8px;padding:10px;color:#fff}
+.lb-bar span{flex:1;text-align:center;font-size:14px}
+.lb-bar .btn{background:#222;border-color:#333;color:#fff}
+.lb-bar .btn.danger{color:#ff8a7e}
+.dialog{position:fixed;inset:0;z-index:1100;background:rgba(0,0,0,.5);display:grid;place-items:center;padding:20px}
+.dialog>div{background:var(--bg);border-radius:18px;padding:20px;width:min(400px,100%);box-shadow:var(--shadow)}
+.dialog h2{margin:0 0 6px;font-size:20px}
+.dialog p{margin:0 0 16px;color:var(--muted)}
+.dialog .row{justify-content:flex-end}
+.toast{position:fixed;z-index:1200;left:50%;top:calc(var(--st) + 112px);transform:translate(-50%,-10px);opacity:0;pointer-events:none;background:#17201a;color:#fff;padding:10px 12px 10px 16px;border-radius:12px;font-size:15px;display:flex;align-items:center;gap:12px;transition:.2s;box-shadow:var(--shadow);max-width:calc(100% - 24px)}
+.toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast button{border:0;background:#ffcf3f;color:#17201a;font-weight:700;border-radius:8px;min-height:34px;padding:0 10px}
+.fatal{position:fixed;inset:0;z-index:2000;display:grid;place-items:center;padding:30px;text-align:center;background:var(--leaf);color:#fff}
+.leaflet-control-attribution{font-size:10px;margin-bottom:var(--sb)!important}
+
+/* wide screens: tree details become a side panel */
+@media (min-width:900px){
+  .sheet{left:auto;top:0;width:420px;max-height:none;border-radius:0;padding-top:var(--st);box-shadow:-8px 0 30px rgba(0,0,0,.3);animation:slideR .2s ease-out}
+  @keyframes slideR{from{transform:translateX(30px);opacity:0}}
+  body.sheet-open .mapbtns{right:440px}
+  body.sheet-open .fab{left:calc(50% - 210px)}
+}
+@media (max-width:899px){body.sheet-open .fab,body.sheet-open .mapbtns{display:none}}
+@media (max-width:380px){.fields{grid-template-columns:1fr}.status{grid-template-columns:1fr 1fr}}
+
+/* map switcher and maps panel */
+.mapchip{position:fixed;z-index:790;top:calc(var(--st) + 64px);left:calc(var(--sl) + 10px);display:flex;align-items:center;gap:6px;height:38px;padding:0 10px 0 10px;border:0;border-radius:19px;background:var(--leaf);color:#fff;font-weight:700;font-size:14px;box-shadow:var(--shadow);max-width:calc(100% - 90px)}
+.mapchip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mapchip svg{width:18px;height:18px;flex:none;display:block}
+.mapchip .mapchip-ic{display:grid;place-items:center;flex:none}
+.adding .mapchip,body.sheet-open .mapchip{display:none}
+@media (min-width:900px){body.sheet-open .mapchip{display:flex}}
+.panel{position:fixed;z-index:960;left:0;right:0;bottom:0;max-height:82dvh;overflow-y:auto;background:var(--bg);border-radius:20px 20px 0 0;padding:16px 16px calc(var(--sb) + 18px);box-shadow:0 -8px 30px rgba(0,0,0,.35);animation:up .22s ease-out}
+@media (min-width:600px){.panel{left:50%;right:auto;bottom:auto;top:50%;transform:translate(-50%,-50%);width:440px;border-radius:18px;animation:none}}
+.panel .drawer-head h2{font-size:21px}
+.maplist{list-style:none;margin:10px 0 12px;padding:0;display:grid;gap:8px}
+.maplist button{width:100%;display:flex;align-items:center;gap:12px;text-align:left;border:1px solid var(--line);background:var(--field);border-radius:12px;padding:10px 12px;min-height:58px}
+.maplist button[aria-current=true]{border-color:var(--leaf2);box-shadow:inset 0 0 0 1px var(--leaf2)}
+.maplist span{flex:1}
+.maplist b{display:block;overflow-wrap:anywhere}
+.maplist small{color:var(--muted)}
+.maplist svg{width:22px;height:22px;flex:none;color:var(--leaf2)}
+.maplist em{font-style:normal;font-size:12px;font-weight:700;color:var(--leaf2)}
+@media (prefers-color-scheme:dark){.maplist svg,.maplist em{color:#9fd4ab}.maplist button[aria-current=true]{border-color:#9fd4ab;box-shadow:inset 0 0 0 1px #9fd4ab}}
+.panel-sub{font-size:14px;margin:18px 0 6px;color:var(--muted);font-weight:600}
+.panel-sub span{color:var(--ink)}
+.dialog input{margin:0 0 16px}
+.dialog p:empty{display:none}
+.pop-x{color:var(--muted);font-size:12px}
+input[type=date]{min-height:44px;-webkit-appearance:none;appearance:none}
+</style>
+</head>
+<body>
+<div id="map" aria-label="Satellite map of your orchard"></div>
+
+<header class="top">
+  <button id="menuBtn" class="iconbtn" aria-label="Menu, tree list and backups">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+  </button>
+  <form id="searchForm" class="search" role="search">
+    <input id="q" type="search" placeholder="Address, place, or lat, lng" autocomplete="off" enterkeyhint="search" aria-label="Search for an address">
+    <button aria-label="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/></svg></button>
+  </form>
+</header>
+<ul id="results" class="results" hidden></ul>
+
+<button id="mapChip" class="mapchip" aria-label="Switch maps">
+  <span id="mapChipIcon" class="mapchip-ic"></span>
+  <span id="mapChipName">Home orchard</span>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+</button>
+
+<div class="mapbtns">
+  <button id="locBtn" class="iconbtn" aria-label="Show my location">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+  </button>
+  <button id="homeBtn" class="iconbtn" aria-label="Back to this map's home spot" hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/></svg>
+  </button>
+  <button id="zoomIn" class="iconbtn fine-only" aria-label="Zoom in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button id="zoomOut" class="iconbtn fine-only" aria-label="Zoom out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
+</div>
+
+<div id="welcome" class="welcome" hidden aria-labelledby="welcomeTitle">
+  <h2 id="welcomeTitle">Map your orchard</h2>
+  <ol>
+    <li>Search your address above.</li>
+    <li>Zoom in until you can see the tree canopies.</li>
+    <li>Tap Add tree, then tap each tree on the map.</li>
+  </ol>
+  <div class="tip">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 8.8a15 15 0 0 1 20 0M5.5 12.4a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19.5" r="1.2" fill="currentColor"/></svg>
+    <p><b>Going where there's no signal?</b>Open this page and look over your orchard while you have service. The map only keeps areas you've viewed. Keep the page open, and everything you add saves right away, even offline.</p>
+  </div>
+  <button id="welcomeOk" class="btn sm primary">Got it</button>
+</div>
+
+<button id="addBtn" class="fab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add tree</button>
+
+<div id="banner" class="banner" hidden>
+  <p id="bannerText"></p>
+  <div class="row" id="bannerBtns"></div>
+</div>
+
+<aside id="sheet" class="sheet" hidden aria-label="Tree details">
+  <div class="sheet-head">
+    <div><span id="shStatus" class="chip"></span><h2 id="shTitle"></h2></div>
+    <span id="saved" class="saved">Saved</span>
+    <button id="shClose" class="iconbtn" aria-label="Close tree details"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+  <div class="sheet-body">
+    <section>
+      <div id="photos" class="photos"></div>
+      <div class="row">
+        <button id="camBtn" class="btn primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Take photo</button>
+        <button id="libBtn" class="btn">Add from library</button>
+      </div>
+    </section>
+    <section class="fields">
+      <label data-kinds="orchard explore">Label<input type="text" id="fLabel" maxlength="40" placeholder="e.g. R3-12"></label>
+      <label data-kinds="explore">Fruit<input type="text" id="fFruit" list="fruitList" placeholder="e.g. Pawpaw"></label>
+      <label data-kinds="orchard explore">Variety<input type="text" id="fVariety" list="varietyList" placeholder="e.g. Honeycrisp"></label>
+      <label data-kinds="orchard">Rootstock<input type="text" id="fRoot" list="rootList" placeholder="e.g. M111"></label>
+      <label data-kinds="orchard">Planted<input type="text" id="fPlanted" placeholder="e.g. Spring 2021"></label>
+      <label data-kinds="explore">Ripens<input type="text" id="fRipens" placeholder="e.g. Late August"></label>
+      <label data-kinds="explore">Last checked<input type="date" id="fChecked"></label>
+      <div class="status" id="fStatus" role="radiogroup" aria-label="Tree health"></div>
+    </section>
+    <section>
+      <h3>Notes</h3>
+      <form id="noteForm">
+        <textarea id="noteText" rows="2" placeholder="What did you see today? Pruning, spraying, blossom, fruit set, pests…"></textarea>
+        <button class="btn primary">Add note</button>
+      </form>
+      <ol id="notes" class="notes"></ol>
+    </section>
+    <section>
+      <div class="row">
+        <button id="moveBtn" class="btn">Move pin</button>
+        <button id="delBtn" class="btn danger">Delete tree</button>
+      </div>
+      <p id="coords" class="coords"></p>
+    </section>
+  </div>
+</aside>
+<datalist id="varietyList"></datalist>
+<datalist id="rootList"></datalist>
+<datalist id="fruitList"></datalist>
+
+<div id="scrim" class="scrim" hidden></div>
+<aside id="drawer" class="drawer" hidden aria-label="Menu">
+  <div class="drawer-head">
+    <h2>Orchard Map</h2>
+    <button id="drawerClose" class="iconbtn" aria-label="Close menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+  <div class="drawer-scroll">
+    <a class="back" href="https://hobbshorticulture.com">&lsaquo;&nbsp;Back to Hobbs Horticulture</a>
+    <p id="summary" class="summary"></p>
+    <button id="drawerMaps" class="btn block">Switch or add maps</button>
+    <input type="search" id="listQ" placeholder="Find a tree, fruit or variety" aria-label="Filter trees" style="margin-top:12px">
+    <ul id="treeList" class="treelist"></ul>
+
+    <h3>Map</h3>
+    <label class="switch"><input type="checkbox" id="labelsTog"> Show roads and place names</label>
+    <button id="homeSet" class="btn block">Save this view as this map's home</button>
+    <button id="resetBtn" class="btn block danger">Start over</button>
+
+    <h3>Going where there's no signal?</h3>
+    <p class="small">Open this page and look over your orchard while you have service. The map only keeps areas you've viewed. Keep the page open, and everything you add saves right away, even offline.</p>
+
+    <h3>Your data</h3>
+    <p class="small">Trees, notes and photos are saved only on this device, in this browser. Nothing is uploaded anywhere, so make a backup now and then.</p>
+    <p class="small">A backup is one file with all your maps, notes and photos. It opens in any web browser, even without this app, and it restores everything here or on another phone.</p>
+    <button id="exportBtn" class="btn block primary">Back up everything</button>
+    <button id="csvBtn" class="btn block">Download a spreadsheet of trees</button>
+    <button id="importBtn" class="btn block">Restore from a backup</button>
+    <p id="backupInfo" class="small"></p>
+    <p id="storageInfo" class="small"></p>
+
+    <h3>About</h3>
+    <p class="small">Satellite imagery © Esri, Maxar, Earthstar Geographics and the GIS user community. Address search by OpenStreetMap Nominatim. Map by Leaflet. Imagery and search need an internet connection; your tree data does not.</p>
+  </div>
+</aside>
+
+<aside id="mapsPanel" class="panel" hidden aria-label="Your maps">
+  <div class="drawer-head">
+    <h2>Your maps</h2>
+    <button id="mapsClose" class="iconbtn" aria-label="Close maps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+  <p class="small">Each map keeps its own trees, counts and numbering. Tap one to open it.</p>
+  <ul id="mapList" class="maplist"></ul>
+  <div class="row">
+    <button id="newOrchard" class="btn">+ New orchard</button>
+    <button id="newExplore" class="btn">+ New exploring map</button>
+  </div>
+  <h3 class="panel-sub">Open map: <span id="curMapName"></span></h3>
+  <div class="row">
+    <button id="renameMap" class="btn">Rename</button>
+    <button id="deleteMap" class="btn danger">Delete map</button>
+  </div>
+</aside>
+
+<div id="lightbox" class="lightbox" hidden>
+  <img id="lbImg" alt="Tree photo">
+  <div class="lb-bar">
+    <button id="lbPrev" class="btn sm" aria-label="Previous photo">&lsaquo;</button>
+    <span id="lbDate"></span>
+    <button id="lbNext" class="btn sm" aria-label="Next photo">&rsaquo;</button>
+    <button id="lbDel" class="btn sm danger">Delete</button>
+    <button id="lbClose" class="btn sm">Close</button>
+  </div>
+</div>
+
+<div id="dialog" class="dialog" hidden role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
+  <div><h2 id="dlgTitle"></h2><p id="dlgText"></p><input type="text" id="dlgInput" maxlength="40" aria-label="Map name" hidden><div class="row" id="dlgBtns"></div></div>
+</div>
+<div id="toast" class="toast" role="status"><span id="toastText"></span><button id="toastBtn" hidden></button></div>
+<div id="fatal" class="fatal" hidden><div><h2>The map couldn't load</h2><p>Orchard Map needs an internet connection the first time it opens. Check your signal and reload.</p></div></div>
+
+<input type="file" id="camIn" accept="image/*" capture="environment" hidden>
+<input type="file" id="libIn" accept="image/*" multiple hidden>
+<input type="file" id="importIn" accept=".html,.htm,.json,text/html,application/json" hidden>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+/* Orchard Map app. Used only by sections/orchard-map.liquid. Everything a visitor adds is stored in their own browser (IndexedDB); nothing is sent to Shopify. */
+(async function main(){
+'use strict';
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+const debounce = (fn, ms) => { let h; return (...a) => { clearTimeout(h); h = setTimeout(() => fn(...a), ms); }; };
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const STATUS = [
+  {k:'healthy', name:'Healthy', c:'var(--healthy)'},
+  {k:'watch',   name:'Watch',   c:'var(--watch)'},
+  {k:'problem', name:'Problem', c:'var(--problem)'},
+  {k:'gone',    name:'Removed', c:'var(--gone)'}
+];
+const KINDS = {orchard:'Orchard', explore:'Fruit exploring'};
+const ICON = {
+  orchard:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a5 5 0 0 0-4.7 6.6A4 4 0 0 0 8 17h8a4 4 0 0 0 .7-7.4A5 5 0 0 0 12 3z"/><path d="M12 17v4M12 13l-2.5-2M12 15l2.5-2.5"/></svg>',
+  explore:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg>'
+};
+const FRUITS = ['Apple','Pear','Asian pear','Peach','Plum','Cherry','Apricot','Persimmon','Pawpaw','Mulberry','Fig','Serviceberry','Quince','Crabapple','Elderberry','Blackberry'];
+const statusName = k => (STATUS.find(s => s.k === k) || STATUS[0]).name;
+const fmtDay = t => new Date(t).toLocaleDateString(undefined, {month:'short', day:'numeric', year:'numeric'});
+const fmtWhen = t => new Date(t).toLocaleString(undefined, {month:'short', day:'numeric', year:'numeric', hour:'numeric', minute:'2-digit'});
+const fmtISO = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '') ? new Date(d + 'T00:00').toLocaleDateString(undefined, {month:'short', day:'numeric', year:'numeric'}) : '';
+const todayISO = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+
+if (!window.L) { $('#fatal').hidden = false; return; }
+
+/* ---------- storage (IndexedDB, on this device only) ---------- */
+const DB = {
+  db: null,
+  open() {
+    return new Promise((res, rej) => {
+      const r = indexedDB.open('orchard-map', 1);
+      r.onupgradeneeded = () => {
+        const d = r.result;
+        d.createObjectStore('trees', {keyPath:'id'});
+        d.createObjectStore('photos', {keyPath:'id'}).createIndex('treeId', 'treeId');
+        d.createObjectStore('meta', {keyPath:'key'});
+      };
+      r.onsuccess = () => { this.db = r.result; res(); };
+      r.onerror = () => rej(r.error);
+    });
+  },
+  tx(store, mode, fn, empty) {
+    if (!this.db) return Promise.resolve(empty);
+    return new Promise((res, rej) => {
+      const t = this.db.transaction(store, mode);
+      let out;
+      const r = fn(t.objectStore(store));
+      if (r) r.onsuccess = () => { out = r.result; };
+      t.oncomplete = () => res(out);
+      t.onerror = t.onabort = () => rej(t.error);
+    });
+  },
+  all: (s) => DB.tx(s, 'readonly', st => st.getAll(), []),
+  get: (s, k) => DB.tx(s, 'readonly', st => st.get(k)),
+  put: (s, v) => DB.tx(s, 'readwrite', st => st.put(v)),
+  del: (s, k) => DB.tx(s, 'readwrite', st => st.delete(k)),
+  photosFor: (id) => DB.tx('photos', 'readonly', st => st.index('treeId').getAll(id), []),
+  delTree(id) {
+    if (!this.db) return Promise.resolve();
+    return new Promise((res, rej) => {
+      const t = this.db.transaction(['trees', 'photos'], 'readwrite');
+      t.objectStore('trees').delete(id);
+      const ps = t.objectStore('photos');
+      const c = ps.index('treeId').openKeyCursor(IDBKeyRange.only(id));
+      c.onsuccess = () => { const cur = c.result; if (cur) { ps.delete(cur.primaryKey); cur.continue(); } };
+      t.oncomplete = () => res();
+      t.onerror = t.onabort = () => rej(t.error);
+    });
+  },
+  clearAll() {
+    if (!this.db) return Promise.resolve();
+    return new Promise((res, rej) => {
+      const t = this.db.transaction(['trees', 'photos'], 'readwrite');
+      t.objectStore('trees').clear(); t.objectStore('photos').clear();
+      t.oncomplete = () => res(); t.onerror = t.onabort = () => rej(t.error);
+    });
+  }
+};
+const getMeta = async k => (await DB.get('meta', k).catch(() => null))?.v;
+const setMeta = (k, v) => DB.put('meta', {key:k, v}).catch(() => {});
+
+/* ---------- small UI helpers ---------- */
+let toastTimer;
+function toast(msg, actionLabel, action, ms = 3200) {
+  $('#toastText').textContent = msg;
+  const b = $('#toastBtn');
+  b.hidden = !actionLabel;
+  if (actionLabel) { b.textContent = actionLabel; b.onclick = () => { $('#toast').classList.remove('show'); action(); }; }
+  $('#toast').classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('#toast').classList.remove('show'), actionLabel ? Math.max(ms, 5000) : ms);
+}
+function ask(title, text, buttons) {
+  return new Promise(res => {
+    $('#dlgTitle').textContent = title;
+    $('#dlgText').textContent = text;
+    const box = $('#dlgBtns'); box.innerHTML = '';
+    for (const b of buttons) {
+      const el = document.createElement('button');
+      el.className = 'btn ' + (b.kind || '');
+      el.textContent = b.label;
+      el.onclick = () => { $('#dialog').hidden = true; res(b.value); };
+      box.appendChild(el);
+    }
+    $('#dialog').hidden = false;
+    box.lastChild.focus();
+  });
+}
+function askName(title, value) {
+  const inp = $('#dlgInput');
+  inp.hidden = false; inp.value = value || '';
+  const p = ask(title, '', [{label:'Cancel', value:null}, {label:'Save', value:'ok', kind:'primary'}]);
+  setTimeout(() => { inp.focus(); inp.select(); }, 30);
+  return p.then(v => { inp.hidden = true; const s = inp.value.trim().slice(0, 40); return v && s ? s : null; });
+}
+$('#dlgInput').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#dlgBtns').lastChild.click(); } });
+
+try { await DB.open(); }
+catch (e) { toast("This browser won't let the app save data (private mode?). Trees won't be kept.", null, null, 8000); }
+
+async function askPersist() {
+  try { if (navigator.storage && navigator.storage.persist && !(await navigator.storage.persisted())) await navigator.storage.persist(); } catch (e) {}
+}
+
+/* ---------- state ---------- */
+const trees = new Map();
+const markers = new Map();
+for (const t of await DB.all('trees')) trees.set(t.id, t);
+let current = null;      // id of the tree open in the sheet
+let mode = null;         // 'add' | 'move' | null
+let addedThisRun = [];   // ids placed during the current Add session (for Undo)
+
+/* ---------- maps: separate orchards and exploring maps ---------- */
+const validView = v => v && typeof v.lat === 'number' && typeof v.lng === 'number' && typeof v.z === 'number' ? {lat:v.lat, lng:v.lng, z:v.z} : null;
+const newMapObj = (name, kind) => ({id:uid(), name, kind, created:Date.now(), home:null, view:null});
+let maps = (await getMeta('maps')) || [];
+if (!Array.isArray(maps) || !maps.length) {
+  // first run: everything so far becomes "Home orchard"
+  const m = newMapObj('Home orchard', 'orchard');
+  m.home = validView(await getMeta('home'));
+  m.view = validView(await getMeta('last'));
+  maps = [m];
+  await setMeta('maps', maps);
+}
+if (!(await getMeta('seeded'))) {
+  // every visitor starts with a home orchard and a fruit exploring map (added once; deleting them later is fine)
+  if (!maps.some(m => m.kind === 'orchard')) maps.unshift(newMapObj('Home orchard', 'orchard'));
+  if (!maps.some(m => m.kind === 'explore')) maps.push(newMapObj('Fruit exploring', 'explore'));
+  await setMeta('maps', maps);
+  await setMeta('seeded', true);
+}
+let curId = await getMeta('currentMap');
+if (!maps.some(m => m.id === curId)) curId = maps[0].id;
+const cur = () => maps.find(m => m.id === curId);
+const saveMaps = () => setMeta('maps', maps);
+const treesIn = id => [...trees.values()].filter(t => t.mapId === id);
+const curTrees = () => treesIn(curId);
+for (const t of trees.values()) {
+  if (!maps.some(m => m.id === t.mapId)) { t.mapId = maps[0].id; await DB.put('trees', t).catch(() => {}); }
+}
+
+/* ---------- map ---------- */
+const map = L.map('map', {zoomControl:false, maxZoom:21, worldCopyJump:true});
+map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
+const esri = p => `https://server.arcgisonline.com/ArcGIS/rest/services/${p}/MapServer/tile/{z}/{y}/{x}`;
+L.tileLayer(esri('World_Imagery'), {
+  maxNativeZoom:19, maxZoom:21,
+  attribution:'Imagery © Esri, Maxar, Earthstar Geographics, GIS User Community'
+}).addTo(map);
+const labels = L.layerGroup([
+  L.tileLayer(esri('Reference/World_Transportation'), {maxNativeZoom:19, maxZoom:21}),
+  L.tileLayer(esri('Reference/World_Boundaries_and_Places'), {maxNativeZoom:19, maxZoom:21})
+]);
+if (await getMeta('labels')) { labels.addTo(map); $('#labelsTog').checked = true; }
+const boundsOf = list => L.latLngBounds(list.map(t => [t.lat, t.lng]));
+
+function showMapView() {
+  const m = cur(), ts = curTrees();
+  if (m.view) map.setView([m.view.lat, m.view.lng], m.view.z);
+  else if (ts.length) map.fitBounds(boundsOf(ts).pad(0.3), {maxZoom:19});
+  $('#homeBtn').hidden = !m.home;
+}
+if (cur().view || curTrees().length) showMapView(); else map.setView([30, -30], 3);
+map.on('moveend', debounce(() => { const c = map.getCenter(), m = cur(); if (m) { m.view = {lat:c.lat, lng:c.lng, z:map.getZoom()}; saveMaps(); } }, 700));
+
+/* ---------- pins ---------- */
+function pinIcon(t) {
+  const cls = ['pin', 's-' + (t.status || 'healthy')];
+  if (t.id === current) cls.push('sel');
+  if (t.id === current && mode === 'move') cls.push('moving');
+  return L.divIcon({className:'pinwrap', iconSize:null, html:`<div class="${cls.join(' ')}">${esc((t.label || '•').slice(0, 6))}</div>`});
+}
+function addMarker(t) {
+  const m = L.marker([t.lat, t.lng], {icon:pinIcon(t), keyboard:true, title:t.label || 'Tree', riseOnHover:true}).addTo(map);
+  m.on('click', () => { if (mode === 'add') return; if (mode !== 'move') showPopup(t.id); });
+  m.on('dragend', () => {
+    const ll = m.getLatLng(); const tr = trees.get(t.id);
+    tr.lat = ll.lat; tr.lng = ll.lng; saveTree(tr);
+  });
+  markers.set(t.id, m);
+}
+function drawMarkers() {
+  for (const m of markers.values()) m.remove();
+  markers.clear();
+  for (const t of curTrees()) addMarker(t);
+}
+const refreshPin = id => { const m = markers.get(id), t = trees.get(id); if (m && t) { m.setIcon(pinIcon(t)); m.options.title = t.label; if (m.setZIndexOffset) m.setZIndexOffset(id === current ? 1000 : 0); } };
+drawMarkers();
+
+/* what to show under a tree's name, depending on the kind of map */
+function treeDetail(t) {
+  if (cur().kind === 'explore') return [t.fruit, t.variety].filter(Boolean).join(' · ');
+  return t.variety || '';
+}
+function treeExtra(t) {
+  if (cur().kind !== 'explore') return '';
+  return [t.ripens ? 'Ripens ' + t.ripens : '', t.checked ? 'Checked ' + fmtISO(t.checked) : ''].filter(Boolean).join(' · ');
+}
+
+async function latestPhoto(id) {
+  const ps = await DB.photosFor(id);
+  return ps.sort((a, b) => b.t - a.t)[0];
+}
+async function showPopup(id) {
+  const t = trees.get(id); if (!t) return;
+  const ph = await latestPhoto(id);
+  const url = ph ? URL.createObjectURL(ph.thumb || ph.blob) : null;
+  const note = (t.notes || [])[0];
+  const detail = treeDetail(t), extra = treeExtra(t);
+  const html = `<div class="pop">${url ? `<img src="${url}" alt="Latest photo of ${esc(t.label)}">` : '<div class="nophoto">No photos yet</div>'}
+    <div class="pop-b"><strong>${esc(t.label || 'Untitled tree')}</strong>
+    <span class="chip s-${esc(t.status)}">${statusName(t.status)}${detail ? ' · ' + esc(detail) : ''}</span>
+    ${extra ? `<small class="pop-x">${esc(extra)}</small>` : ''}
+    ${note ? `<p>${esc(note.text.length > 110 ? note.text.slice(0, 110) + '…' : note.text)}</p>` : ''}
+    <button class="btn primary sm" data-open>Open tree</button></div></div>`;
+  const p = L.popup({className:'treepop', offset:[0, -10], autoPanPadding:[20, 80], maxWidth:260})
+    .setLatLng([t.lat, t.lng]).setContent(html).openOn(map);
+  p.on('remove', () => { if (url) URL.revokeObjectURL(url); });
+  const b = p.getElement() && p.getElement().querySelector('[data-open]');
+  if (b) b.onclick = () => { map.closePopup(); openSheet(id); };
+}
+
+/* ---------- saving ---------- */
+const pending = new Map();
+function saveTree(t) {
+  t.updated = Date.now();
+  clearTimeout(pending.get(t.id));
+  pending.set(t.id, setTimeout(async () => {
+    pending.delete(t.id);
+    try { await DB.put('trees', t); flashSaved(); }
+    catch (e) { toast('Could not save: ' + e.message); }
+  }, 350));
+}
+function flashSaved() { const s = $('#saved'); s.classList.add('show'); clearTimeout(s._h); s._h = setTimeout(() => s.classList.remove('show'), 1200); }
+
+function nextLabel() {
+  const list = curTrees().sort((a, b) => b.created - a.created);
+  const prev = list[0];
+  const m = prev && /^(.*?)(\d+)$/.exec(prev.label || '');
+  if (m) return m[1] + (parseInt(m[2], 10) + 1);
+  let n = list.length + 1;
+  const used = new Set(list.map(t => t.label));
+  while (used.has(String(n))) n++;
+  return String(n);
+}
+async function createTree(lat, lng) {
+  const explore = cur().kind === 'explore';
+  const prev = curTrees().sort((a, b) => b.created - a.created)[0];
+  const copy = !explore && prev;
+  const now = Date.now();
+  const t = {id:uid(), mapId:curId, lat, lng, label:nextLabel(),
+             variety:copy ? prev.variety : '', rootstock:copy ? prev.rootstock : '', planted:copy ? prev.planted : '',
+             fruit:'', ripens:'', checked:explore ? todayISO() : '',
+             status:'healthy', notes:[], created:now, updated:now};
+  trees.set(t.id, t);
+  addMarker(t);
+  try { await DB.put('trees', t); } catch (e) { toast('Could not save: ' + e.message); }
+  askPersist(); noteChange();
+  $('#welcome').hidden = true;
+  return t;
+}
+
+/* ---------- add mode ---------- */
+function setBanner(text, buttons) {
+  $('#bannerText').textContent = text;
+  const box = $('#bannerBtns'); box.innerHTML = '';
+  for (const b of buttons) {
+    const el = document.createElement('button');
+    el.className = 'btn sm ' + (b.kind || ''); el.textContent = b.label; el.onclick = b.fn;
+    box.appendChild(el);
+  }
+  $('#banner').hidden = false;
+}
+function startAdd() {
+  map.closePopup(); closeSheet();
+  mode = 'add'; addedThisRun = [];
+  document.body.classList.add('adding');
+  $('#addBtn').hidden = true; $('#welcome').hidden = true;
+  if (map.getZoom() < 16) toast('Tip: zoom in close so you can see each tree.');
+  renderAddBanner();
+}
+function renderAddBanner() {
+  const n = addedThisRun.length;
+  setBanner(n ? `${plural(n, 'tree')} added to ${cur().name}. Keep tapping trees, or tap Done.` : `Tap the map on each tree to add it to ${cur().name}.`, [
+    {label:'Done', kind:'light', fn:endAdd},
+    {label:'Use my GPS spot', fn:addAtGps},
+    ...(n ? [{label:'Undo last', fn:undoAdd}] : [])
+  ]);
+}
+function endAdd() {
+  mode = null; document.body.classList.remove('adding');
+  setTimeout(maybeRemind, 0);
+  $('#banner').hidden = true; $('#addBtn').hidden = false;
+  if (addedThisRun.length === 1) openSheet(addedThisRun[0]);
+  else if (addedThisRun.length > 1) toast('Tap any pin to add photos and notes.');
+  addedThisRun = [];
+}
+async function undoAdd() {
+  const id = addedThisRun.pop(); if (!id) return;
+  await removeTree(id);
+  renderAddBanner();
+}
+map.on('click', async e => {
+  if (mode !== 'add') { $('#results').hidden = true; return; }
+  const t = await createTree(e.latlng.lat, e.latlng.lng);
+  addedThisRun.push(t.id);
+  renderAddBanner();
+});
+
+/* ---------- GPS ---------- */
+let watchId = null, meDot = null, meRing = null, lastFix = null, firstFix = true;
+function onFix(pos) {
+  lastFix = pos;
+  const ll = [pos.coords.latitude, pos.coords.longitude], acc = pos.coords.accuracy;
+  if (!meDot) {
+    meRing = L.circle(ll, {radius:acc, color:'#2a7fff', weight:1, fillOpacity:.12, interactive:false}).addTo(map);
+    meDot = L.circleMarker(ll, {radius:8, color:'#fff', weight:3, fillColor:'#2a7fff', fillOpacity:1, interactive:false}).addTo(map);
+  } else { meDot.setLatLng(ll); meRing.setLatLng(ll).setRadius(acc); }
+  if (firstFix) { firstFix = false; map.setView(ll, Math.max(map.getZoom(), 18)); }
+}
+function startLocate() {
+  if (!navigator.geolocation) { toast('This device has no location service.'); return false; }
+  if (watchId !== null) return true;
+  firstFix = true;
+  watchId = navigator.geolocation.watchPosition(onFix, err => {
+    toast(err.code === 1 ? 'Location is blocked. Allow location for this site in your settings.' : 'Could not get your location.');
+    stopLocate();
+  }, {enableHighAccuracy:true, maximumAge:3000, timeout:30000});
+  $('#locBtn').classList.add('on');
+  return true;
+}
+function stopLocate() {
+  if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+  watchId = null; lastFix = null;
+  if (meDot) { meDot.remove(); meRing.remove(); meDot = meRing = null; }
+  $('#locBtn').classList.remove('on');
+}
+function getFix() {
+  if (lastFix && Date.now() - lastFix.timestamp < 10000) return Promise.resolve(lastFix);
+  return new Promise((res, rej) => {
+    if (!navigator.geolocation) return rej(new Error('No location service on this device.'));
+    navigator.geolocation.getCurrentPosition(res, err => rej(new Error(err.code === 1 ? 'Location is blocked for this site.' : 'Could not get your location.')),
+      {enableHighAccuracy:true, maximumAge:0, timeout:30000});
+  });
+}
+async function addAtGps() {
+  toast('Getting your GPS position…');
+  try {
+    const pos = await getFix();
+    const t = await createTree(pos.coords.latitude, pos.coords.longitude);
+    addedThisRun.push(t.id);
+    map.setView([t.lat, t.lng], Math.max(map.getZoom(), 19));
+    const acc = Math.round(pos.coords.accuracy);
+    endAdd();
+    if (acc > 12) toast(`GPS is only accurate to about ±${acc} m here. Use Move pin to place it exactly.`, null, null, 6000);
+    else toast(`Pin placed (GPS ±${acc} m).`);
+  } catch (e) { toast(e.message); }
+}
+
+/* ---------- tree sheet ---------- */
+const photoUrls = new Map();
+let sheetPhotos = [];
+$('#fStatus').innerHTML = STATUS.map(s => `<button type="button" role="radio" data-k="${s.k}" style="--c:${s.c}">${s.name}</button>`).join('');
+
+function fillDatalists() {
+  const uniq = (f, extra = []) => [...new Set([...trees.values()].map(t => (t[f] || '').trim()).filter(Boolean).concat(extra))].sort();
+  $('#varietyList').innerHTML = uniq('variety').map(v => `<option value="${esc(v)}">`).join('');
+  $('#rootList').innerHTML = uniq('rootstock').map(v => `<option value="${esc(v)}">`).join('');
+  $('#fruitList').innerHTML = uniq('fruit', FRUITS).map(v => `<option value="${esc(v)}">`).join('');
+}
+function showFieldsFor(kind) {
+  for (const l of $$('.fields label[data-kinds]')) l.hidden = !l.dataset.kinds.split(' ').includes(kind);
+  $('#fVariety').placeholder = kind === 'explore' ? 'If known' : 'e.g. Honeycrisp';
+}
+function renderHead(t) {
+  $('#shTitle').textContent = t.label || 'Untitled tree';
+  const chip = $('#shStatus');
+  chip.className = 'chip s-' + t.status;
+  chip.textContent = statusName(t.status) + ' · ' + cur().name;
+  for (const b of $('#fStatus').children) b.setAttribute('aria-checked', String(b.dataset.k === t.status));
+  $('#coords').textContent = `Pin at ${t.lat.toFixed(6)}, ${t.lng.toFixed(6)} · added ${fmtDay(t.created)}`;
+}
+function renderNotes(t) {
+  const n = t.notes || [];
+  $('#notes').innerHTML = n.length
+    ? n.map(x => `<li><time>${esc(fmtWhen(x.t))}</time><p>${esc(x.text)}</p><button class="x" data-note="${esc(x.id)}" aria-label="Delete note">×</button></li>`).join('')
+    : '<li class="empty" style="background:none;padding:0">No notes yet.</li>';
+}
+async function renderPhotos(id) {
+  sheetPhotos = (await DB.photosFor(id)).sort((a, b) => b.t - a.t);
+  const box = $('#photos'); box.innerHTML = '';
+  sheetPhotos.forEach((p, i) => {
+    if (!photoUrls.has(p.id)) photoUrls.set(p.id, URL.createObjectURL(p.thumb || p.blob));
+    const b = document.createElement('button');
+    b.setAttribute('aria-label', 'Open photo from ' + fmtDay(p.t));
+    const img = document.createElement('img'); img.src = photoUrls.get(p.id); img.alt = '';
+    b.appendChild(img); b.onclick = () => openLightbox(i);
+    box.appendChild(b);
+  });
+}
+const fieldMap = {fLabel:'label', fFruit:'fruit', fVariety:'variety', fRoot:'rootstock', fPlanted:'planted', fRipens:'ripens', fChecked:'checked'};
+async function openSheet(id) {
+  const t = trees.get(id); if (!t) return;
+  const prev = current; current = id;
+  if (prev && prev !== id) refreshPin(prev);
+  refreshPin(id);
+  showFieldsFor(cur().kind);
+  for (const [el, key] of Object.entries(fieldMap)) $('#' + el).value = t[key] || '';
+  $('#noteText').value = '';
+  fillDatalists(); renderHead(t); renderNotes(t);
+  $('#sheet').hidden = false; document.body.classList.add('sheet-open');
+  $('.sheet-body').scrollTop = 0;
+  await renderPhotos(id);
+  // keep the pin visible above the bottom sheet on phones
+  if (innerWidth < 900) {
+    const pt = map.latLngToContainerPoint([t.lat, t.lng]);
+    const target = innerHeight * 0.13 + 40;
+    if (pt.y > target + 40 || pt.y < 60) map.panBy([pt.x - innerWidth / 2, pt.y - target], {animate:true});
+  } else if (!map.getBounds().contains([t.lat, t.lng])) map.panTo([t.lat, t.lng]);
+}
+function closeSheet() {
+  if (mode === 'move') endMove();
+  const id = current; current = null;
+  if (id) refreshPin(id);
+  $('#sheet').hidden = true; document.body.classList.remove('sheet-open');
+}
+$('#shClose').onclick = closeSheet;
+
+for (const [el, key] of Object.entries(fieldMap)) {
+  const onEdit = e => {
+    const t = trees.get(current); if (!t || t[key] === e.target.value) return;
+    t[key] = e.target.value;
+    saveTree(t);
+    if (key === 'label') { renderHead(t); refreshPin(t.id); }
+  };
+  $('#' + el).addEventListener('input', onEdit);
+  $('#' + el).addEventListener('change', onEdit);
+}
+$('#fStatus').addEventListener('click', e => {
+  const b = e.target.closest('button[data-k]'); const t = trees.get(current);
+  if (!b || !t) return;
+  t.status = b.dataset.k; saveTree(t); renderHead(t); refreshPin(t.id);
+});
+$('#noteForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const t = trees.get(current); const text = $('#noteText').value.trim();
+  if (!t || !text) return;
+  t.notes = [{id:uid(), t:Date.now(), text}, ...(t.notes || [])];
+  saveTree(t); renderNotes(t); $('#noteText').value = ''; noteChange();
+});
+$('#notes').addEventListener('click', async e => {
+  const b = e.target.closest('[data-note]'); const t = trees.get(current);
+  if (!b || !t) return;
+  const ok = await ask('Delete this note?', 'This cannot be undone.', [{label:'Cancel', value:false}, {label:'Delete', value:true, kind:'danger solid'}]);
+  if (!ok) return;
+  t.notes = t.notes.filter(n => n.id !== b.dataset.note);
+  saveTree(t); renderNotes(t);
+});
+
+async function removeTree(id) {
+  map.closePopup();
+  if (current === id) closeSheet();
+  const m = markers.get(id); if (m) m.remove();
+  markers.delete(id); trees.delete(id);
+  const ps = await DB.photosFor(id);
+  for (const p of ps) { const u = photoUrls.get(p.id); if (u) URL.revokeObjectURL(u); photoUrls.delete(p.id); }
+  await DB.delTree(id).catch(e => toast('Could not delete: ' + e.message));
+}
+$('#delBtn').onclick = async () => {
+  const t = trees.get(current); if (!t) return;
+  const ok = await ask(`Delete ${t.label || 'this tree'}?`, 'Its pin, notes and photos will be removed from this device.',
+    [{label:'Cancel', value:false}, {label:'Delete tree', value:true, kind:'danger solid'}]);
+  if (ok) { await removeTree(t.id); toast('Tree deleted.'); }
+};
+
+/* move pin */
+function startMove() {
+  const t = trees.get(current); if (!t) return;
+  mode = 'move';
+  $('#sheet').hidden = true; document.body.classList.remove('sheet-open');
+  $('#addBtn').hidden = true;
+  const m = markers.get(t.id); m.dragging.enable(); refreshPin(t.id);
+  map.setView([t.lat, t.lng], Math.max(map.getZoom(), 19));
+  setBanner('Drag the pin onto the tree, then tap Done.', [{label:'Done', kind:'light', fn:() => { const id = current; endMove(); openSheet(id); }}]);
+}
+function endMove() {
+  const m = markers.get(current); if (m) m.dragging.disable();
+  mode = null; $('#banner').hidden = true; $('#addBtn').hidden = false;
+  refreshPin(current);
+}
+$('#moveBtn').onclick = startMove;
+
+/* photos */
+function loadImg(file) {
+  return new Promise((res, rej) => {
+    const u = URL.createObjectURL(file); const i = new Image();
+    i.onload = () => { URL.revokeObjectURL(u); res(i); };
+    i.onerror = () => { URL.revokeObjectURL(u); rej(new Error("That file couldn't be read as a photo.")); };
+    i.src = u;
+  });
+}
+function toJpeg(img, max, q) {
+  const s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement('canvas');
+  c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('Could not process photo.')), 'image/jpeg', q));
+}
+async function addPhotos(files) {
+  const id = current; const t = trees.get(id);
+  if (!t || !files.length) return;
+  toast(files.length > 1 ? `Saving ${files.length} photos…` : 'Saving photo…');
+  let n = 0;
+  for (const f of files) {
+    try {
+      const img = await loadImg(f);
+      const [blob, thumb] = await Promise.all([toJpeg(img, 1600, .82), toJpeg(img, 400, .75)]);
+      await DB.put('photos', {id:uid(), treeId:id, t:f.lastModified && Date.now() - f.lastModified < 6e4 ? Date.now() : (f.lastModified || Date.now()), blob, thumb});
+      n++;
+    } catch (e) { toast(e.message); }
+  }
+  saveTree(t); askPersist();
+  if (current === id) await renderPhotos(id);
+  if (n) { toast(n > 1 ? `${n} photos saved.` : 'Photo saved.'); noteChange(); }
+}
+$('#camBtn').onclick = () => $('#camIn').click();
+$('#libBtn').onclick = () => $('#libIn').click();
+for (const sel of ['#camIn', '#libIn']) $(sel).addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; addPhotos(f); });
+
+/* lightbox */
+let lbIdx = 0, lbUrl = null;
+function openLightbox(i) {
+  lbIdx = (i + sheetPhotos.length) % sheetPhotos.length;
+  const p = sheetPhotos[lbIdx]; if (!p) return;
+  if (lbUrl) URL.revokeObjectURL(lbUrl);
+  lbUrl = URL.createObjectURL(p.blob);
+  $('#lbImg').src = lbUrl;
+  $('#lbDate').textContent = `${fmtDay(p.t)} · ${lbIdx + 1} of ${sheetPhotos.length}`;
+  $('#lbPrev').hidden = $('#lbNext').hidden = sheetPhotos.length < 2;
+  $('#lightbox').hidden = false;
+}
+function closeLightbox() { $('#lightbox').hidden = true; if (lbUrl) URL.revokeObjectURL(lbUrl); lbUrl = null; }
+$('#lbClose').onclick = closeLightbox;
+$('#lbPrev').onclick = () => openLightbox(lbIdx - 1);
+$('#lbNext').onclick = () => openLightbox(lbIdx + 1);
+$('#lbDel').onclick = async () => {
+  const p = sheetPhotos[lbIdx]; if (!p) return;
+  const ok = await ask('Delete this photo?', 'It will be removed from this device.', [{label:'Cancel', value:false}, {label:'Delete', value:true, kind:'danger solid'}]);
+  if (!ok) return;
+  await DB.del('photos', p.id);
+  const u = photoUrls.get(p.id); if (u) URL.revokeObjectURL(u); photoUrls.delete(p.id);
+  await renderPhotos(current);
+  if (sheetPhotos.length) openLightbox(Math.min(lbIdx, sheetPhotos.length - 1)); else closeLightbox();
+};
+let touchX = null;
+$('#lightbox').addEventListener('touchstart', e => { touchX = e.touches[0].clientX; }, {passive:true});
+$('#lightbox').addEventListener('touchend', e => {
+  if (touchX === null || sheetPhotos.length < 2) return;
+  const dx = e.changedTouches[0].clientX - touchX; touchX = null;
+  if (Math.abs(dx) > 50) openLightbox(lbIdx + (dx < 0 ? 1 : -1));
+});
+
+/* ---------- search ---------- */
+const coordRe = /^\s*(-?\d{1,2}(?:\.\d+)?)\s*[,\s]\s*(-?\d{1,3}(?:\.\d+)?)\s*$/;
+function goTo(r) {
+  $('#results').hidden = true; $('#q').blur(); $('#welcome').hidden = true;
+  const bb = r.boundingbox && r.boundingbox.map(Number);
+  if (bb && (bb[1] - bb[0]) > 0.003) map.fitBounds([[bb[0], bb[2]], [bb[1], bb[3]]], {maxZoom:18});
+  else map.setView([+r.lat, +r.lon], 18);
+}
+$('#searchForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const q = $('#q').value.trim(); if (!q) return;
+  const c = coordRe.exec(q);
+  if (c) { goTo({lat:c[1], lon:c[2]}); return; }
+  try {
+    const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&q=' + encodeURIComponent(q), {headers:{'Accept-Language':navigator.language || 'en'}});
+    if (!r.ok) throw new Error();
+    const list = await r.json();
+    if (!list.length) { toast('No match. Try adding the town and state, or paste coordinates.'); return; }
+    if (list.length === 1) { goTo(list[0]); return; }
+    const ul = $('#results'); ul.innerHTML = '';
+    for (const it of list) {
+      const li = document.createElement('li'); const b = document.createElement('button');
+      b.textContent = it.display_name; b.onclick = () => goTo(it);
+      li.appendChild(b); ul.appendChild(li);
+    }
+    ul.hidden = false;
+  } catch (err) { toast('Address search needs an internet connection.'); }
+});
+
+/* ---------- map switcher ---------- */
+function renderChip() {
+  const m = cur();
+  $('#mapChipIcon').innerHTML = ICON[m.kind] || ICON.orchard;
+  $('#mapChipName').textContent = m.name;
+  $('#mapChip').setAttribute('aria-label', `Current map: ${m.name}. Switch maps`);
+}
+function renderMapList() {
+  $('#mapList').innerHTML = maps.map(m => {
+    const n = treesIn(m.id).length;
+    return `<li><button data-map="${esc(m.id)}" aria-current="${m.id === curId}">${ICON[m.kind] || ICON.orchard}
+      <span><b>${esc(m.name)}</b><small>${KINDS[m.kind] || KINDS.orchard} · ${plural(n, 'tree')}</small></span>
+      ${m.id === curId ? '<em>Open</em>' : ''}</button></li>`;
+  }).join('');
+  $('#curMapName').textContent = cur().name;
+}
+function openMaps() { closeDrawer(); renderMapList(); $('#scrim').hidden = false; $('#mapsPanel').hidden = false; }
+function closeMaps() { $('#mapsPanel').hidden = true; if ($('#drawer').hidden) $('#scrim').hidden = true; }
+function switchMap(id, msg) {
+  if (id === curId || !maps.some(m => m.id === id)) return;
+  map.closePopup();
+  if (mode === 'add') { addedThisRun = []; endAdd(); }
+  closeSheet();
+  curId = id; setMeta('currentMap', id);
+  drawMarkers(); renderChip(); showMapView();
+  $('#listQ').value = '';
+  toast(msg || `Switched to ${cur().name}.`);
+}
+$('#mapChip').onclick = openMaps;
+$('#mapsClose').onclick = closeMaps;
+$('#mapList').addEventListener('click', e => {
+  const b = e.target.closest('[data-map]'); if (!b) return;
+  closeMaps(); switchMap(b.dataset.map);
+});
+async function newMap(kind) {
+  const name = await askName(kind === 'explore' ? 'Name your exploring map' : 'Name your new orchard map', kind === 'explore' ? 'Fruit exploring' : 'New orchard');
+  if (!name) return;
+  const m = newMapObj(name, kind);
+  maps.push(m); await saveMaps();
+  closeMaps();
+  switchMap(m.id, `${name} is ready. Search a place or tap Add tree.`);
+}
+$('#newOrchard').onclick = () => newMap('orchard');
+$('#newExplore').onclick = () => newMap('explore');
+$('#renameMap').onclick = async () => {
+  const name = await askName('Rename this map', cur().name);
+  if (!name) return;
+  cur().name = name; await saveMaps();
+  renderChip(); renderMapList();
+};
+$('#deleteMap').onclick = async () => {
+  const m = cur(), ts = curTrees();
+  if (maps.length < 2) { toast("This is your only map. Use Start over in the menu to clear it instead.", null, null, 5000); return; }
+  const ok = await ask(`Delete “${m.name}”?`, ts.length ? `Its ${plural(ts.length, 'tree')}, with their notes and photos, will be removed from this device. Your other maps aren't touched.` : 'This map has no trees.',
+    [{label:'Cancel', value:false}, {label:'Delete map', value:true, kind:'danger solid'}]);
+  if (!ok) return;
+  for (const t of ts) await removeTree(t.id);
+  maps = maps.filter(x => x.id !== m.id); await saveMaps();
+  closeMaps();
+  curId = null;
+  switchMap(maps[0].id, `Deleted ${m.name}. Now showing ${maps[0].name}.`);
+};
+
+/* ---------- drawer ---------- */
+function openDrawer() { closeMaps(); renderList(); storageInfo(); renderBackupInfo(); $('#scrim').hidden = false; $('#drawer').hidden = false; }
+function closeDrawer() { $('#drawer').hidden = true; if ($('#mapsPanel').hidden) $('#scrim').hidden = true; }
+$('#menuBtn').onclick = openDrawer;
+$('#drawerClose').onclick = closeDrawer;
+$('#scrim').onclick = () => { closeDrawer(); closeMaps(); };
+function renderList() {
+  const all = curTrees();
+  const counts = STATUS.map(s => [s, all.filter(t => t.status === s.k).length]).filter(x => x[1]);
+  $('#summary').textContent = `${cur().name}: ` + (all.length
+    ? `${plural(all.length, 'tree')} · ` + counts.map(([s, n]) => `${n} ${s.name.toLowerCase()}`).join(', ')
+    : 'no trees yet. Close this menu and tap Add tree.');
+  const f = $('#listQ').value.trim().toLowerCase();
+  const explore = cur().kind === 'explore';
+  const shown = all.filter(t => !f || [t.label, t.fruit, t.variety, t.rootstock, t.planted, t.ripens].join(' ').toLowerCase().includes(f))
+    .sort((a, b) => (a.label || '').localeCompare(b.label || '', undefined, {numeric:true}));
+  $('#treeList').innerHTML = shown.map(t => {
+    const sub = explore
+      ? ([t.fruit, t.variety].filter(Boolean).join(' · ') || 'Fruit not set') + (t.ripens ? ' · ripens ' + t.ripens : '')
+      : ([t.variety, t.rootstock].filter(Boolean).join(' on ') || 'No variety yet');
+    const nn = (t.notes || []).length;
+    return `<li><button data-id="${esc(t.id)}"><span class="dot s-${esc(t.status)}"></span>
+    <span><b>${esc(t.label || 'Untitled tree')}</b><small>${esc(sub)}${nn ? ' · ' + plural(nn, 'note') : ''}</small></span></button></li>`;
+  }).join('');
+}
+$('#listQ').addEventListener('input', renderList);
+$('#treeList').addEventListener('click', e => {
+  const b = e.target.closest('[data-id]'); if (!b) return;
+  const t = trees.get(b.dataset.id); if (!t) return;
+  closeDrawer(); closeSheet();
+  map.setView([t.lat, t.lng], Math.max(map.getZoom(), 19));
+  setTimeout(() => showPopup(t.id), 300);
+});
+$('#drawerMaps').onclick = openMaps;
+$('#labelsTog').addEventListener('change', e => { if (e.target.checked) labels.addTo(map); else labels.remove(); setMeta('labels', e.target.checked); });
+$('#homeSet').onclick = () => {
+  const c = map.getCenter(); cur().home = {lat:c.lat, lng:c.lng, z:map.getZoom()};
+  saveMaps(); $('#homeBtn').hidden = false;
+  closeDrawer(); toast(`Saved. The house button brings you back to this spot on ${cur().name}.`);
+};
+$('#homeBtn').onclick = () => { const h = cur().home; if (h) map.setView([h.lat, h.lng], h.z); };
+async function storageInfo() {
+  const el = $('#storageInfo'); el.textContent = '';
+  try {
+    const est = await navigator.storage.estimate();
+    const p = await navigator.storage.persisted();
+    el.textContent = `Using ${(est.usage / 1048576).toFixed(1)} MB on this device. ` +
+      (p ? 'Protected from automatic clean-up.' : 'Not yet protected from automatic clean-up, so keep backups. On iPhone, adding this page to your Home Screen helps.');
+  } catch (e) {}
+}
+
+/* backup / restore (all maps in one file) */
+const toDataUrl = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(b); });
+/* hand a file to the person: share sheet on phones (Save to Files, Drive, email), download elsewhere */
+async function saveFile(blob, name, title) {
+  const file = new File([blob], name, {type:blob.type});
+  if (matchMedia('(pointer:coarse)').matches && navigator.canShare && navigator.canShare({files:[file]})) {
+    try { await navigator.share({files:[file], title}); return true; }
+    catch (e) { if (e.name === 'AbortError') return false; }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  return true;
+}
+const gmaps = t => `https://www.google.com/maps/search/?api=1&query=${t.lat.toFixed(6)},${t.lng.toFixed(6)}`;
+const FIELDS = {
+  orchard:[['variety', 'Variety'], ['rootstock', 'Rootstock'], ['planted', 'Planted']],
+  explore:[['fruit', 'Fruit'], ['variety', 'Variety'], ['ripens', 'Ripens'], ['checked', 'Last checked']]
+};
+const byLabel = (a, b) => (a.label || '').localeCompare(b.label || '', undefined, {numeric:true});
+
+/* a backup is one web page: readable in any browser without this app, and restorable here */
+async function buildBackupPage() {
+  const ts = await DB.all('trees'), ps = await DB.all('photos');
+  const photosBy = new Map();
+  for (const p of ps.sort((a, b) => a.t - b.t)) { if (!photosBy.has(p.treeId)) photosBy.set(p.treeId, []); photosBy.get(p.treeId).push(p); }
+  const saved = new Date();
+  const data = {app:'orchard-map', version:3, exported:saved.toISOString(), source:location.origin + location.pathname, maps, currentMap:curId, trees:ts};
+  const json = JSON.stringify(data).replace(/</g, '\\u003c');
+  const parts = [];
+  for (const m of maps) {
+    const list = ts.filter(t => t.mapId === m.id).sort(byLabel);
+    parts.push(`<section class="map"><h2>${esc(m.name)}</h2><p class="sub">${esc(KINDS[m.kind] || KINDS.orchard)} · ${plural(list.length, 'tree')}</p>`);
+    if (!list.length) parts.push('<p class="sub">No trees on this map.</p>');
+    for (const t of list) {
+      const rows = (FIELDS[m.kind] || FIELDS.orchard).map(([k, name]) => t[k] ? `<dt>${name}</dt><dd>${esc(k === 'checked' ? fmtISO(t[k]) : t[k])}</dd>` : '').join('');
+      parts.push(`<article><h3>${esc(t.label || 'Untitled tree')} <span class="st st-${esc(t.status)}">${statusName(t.status)}</span></h3>`);
+      if (rows) parts.push(`<dl>${rows}</dl>`);
+      parts.push(`<p class="loc"><a href="${gmaps(t)}">Open this spot in Google Maps</a> · ${t.lat.toFixed(6)}, ${t.lng.toFixed(6)} · added ${esc(fmtDay(t.created))}</p>`);
+      for (const p of photosBy.get(t.id) || []) {
+        parts.push(`<figure><img data-photo="${esc(p.id)}" data-tree="${esc(t.id)}" data-t="${+p.t}" src="${await toDataUrl(p.blob)}" alt="Photo of ${esc(t.label)}"><figcaption>${esc(fmtDay(p.t))}</figcaption></figure>`);
+      }
+      const notes = t.notes || [];
+      if (notes.length) parts.push('<ul class="notes">' + notes.map(n => `<li><time>${esc(fmtWhen(n.t))}</time>${esc(n.text)}</li>`).join('') + '</ul>');
+      parts.push('</article>');
+    }
+    parts.push('</section>');
+  }
+  const html = `<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Orchard Map backup, ${esc(fmtDay(saved))}</title>
+<style>
+body{margin:0;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;color:#17201a;background:#f3f6f2}
+main{max-width:760px;margin:0 auto;padding:24px 16px 60px}
+header{background:#1f3d2b;color:#fff;border-radius:16px;padding:20px}
+header h1{margin:0 0 6px;font-size:26px;line-height:1.15}
+header p{margin:6px 0 0;font-size:15px;color:#dfe9e1}
+.map>h2{margin:32px 0 0;font-size:22px}
+.sub{margin:2px 0 12px;color:#5b695f;font-size:14px}
+article{background:#fff;border:1px solid #e2e7e2;border-radius:14px;padding:14px 16px;margin:0 0 12px;break-inside:avoid}
+article h3{margin:0 0 6px;font-size:19px}
+.st{font-size:12px;font-weight:700;color:#fff;background:#3a9748;border-radius:10px;padding:2px 8px;vertical-align:middle}
+.st-watch{background:#d39317}.st-problem{background:#d0392a}.st-gone{background:#7b7873}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:2px 14px;margin:0 0 6px}
+dt{color:#5b695f;font-size:14px}dd{margin:0}
+.loc{font-size:13px;color:#5b695f;margin:6px 0}
+.loc a{color:#2e5a3f;font-weight:600}
+figure{margin:10px 0}
+img{display:block;max-width:100%;border-radius:10px}
+figcaption{font-size:12px;color:#5b695f}
+.notes{list-style:none;margin:8px 0 0;padding:0}
+.notes li{background:#f3f6f2;border-radius:10px;padding:8px 10px;margin-top:6px;white-space:pre-wrap;overflow-wrap:anywhere}
+.notes time{display:block;font-size:12px;font-weight:600;color:#5b695f}
+</style></head><body><main>
+<header><h1>Orchard Map backup</h1>
+<p>Saved ${esc(fmtWhen(saved))}: ${plural(maps.length, 'map')}, ${plural(ts.length, 'tree')}, ${plural(ps.length, 'photo')}.</p>
+<p>This page opens in any web browser, with or without the app or an internet connection. To put everything back into Orchard Map, open the app's menu, tap Restore from a backup, and choose this file.</p></header>
+${parts.join('\n')}
+</main>
+<script type="application/json" id="orchard-map-data">${json}<\/script>
+</body></html>`;
+  return {html, trees:ts.length, photos:ps.length};
+}
+let lastBackup = (await getMeta('lastBackup')) || 0;
+let changes = (await getMeta('changes')) || 0;
+let lastNag = (await getMeta('lastNag')) || 0;
+async function exportAll() {
+  toast('Preparing backup…', null, null, 15000);
+  try {
+    const b = await buildBackupPage();
+    const name = `orchard-map-backup-${todayISO()}.html`;
+    const ok = await saveFile(new Blob([b.html], {type:'text/html'}), name, 'Orchard Map backup');
+    if (!ok) { toast('Backup cancelled.'); return false; }
+    lastBackup = Date.now(); changes = 0;
+    setMeta('lastBackup', lastBackup); setMeta('changes', 0);
+    renderBackupInfo();
+    toast(`Backup saved: ${plural(maps.length, 'map')}, ${plural(b.trees, 'tree')}, ${plural(b.photos, 'photo')}.`);
+    return true;
+  } catch (e) { toast('Backup failed: ' + e.message); return false; }
+}
+
+/* spreadsheet of every tree on every map (no photos) */
+async function exportCsv() {
+  const cols = ['Map', 'Map type', 'Label', 'Status', 'Fruit', 'Variety', 'Rootstock', 'Planted', 'Ripens', 'Last checked', 'Latitude', 'Longitude', 'Google Maps link', 'Notes', 'Photos', 'Added'];
+  const cell = v => {
+    let x = String(v ?? '');
+    if (/^[=+@\t\r]/.test(x) || (/^-/.test(x) && isNaN(x))) x = "'" + x;   // keep spreadsheets from treating text as formulas
+    return /[",\n\r]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x;
+  };
+  const ps = await DB.all('photos');
+  const photoCount = new Map();
+  for (const p of ps) photoCount.set(p.treeId, (photoCount.get(p.treeId) || 0) + 1);
+  const rows = [cols];
+  for (const m of maps) {
+    for (const t of treesIn(m.id).sort(byLabel)) {
+      rows.push([m.name, KINDS[m.kind] || KINDS.orchard, t.label, statusName(t.status), t.fruit, t.variety, t.rootstock, t.planted, t.ripens, t.checked,
+        t.lat.toFixed(6), t.lng.toFixed(6), gmaps(t), (t.notes || []).map(n => fmtDay(n.t) + ': ' + n.text).join(' | '), photoCount.get(t.id) || 0, fmtDay(t.created)]);
+    }
+  }
+  const csv = '\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n');
+  const ok = await saveFile(new Blob([csv], {type:'text/csv'}), `orchard-map-trees-${todayISO()}.csv`, 'Orchard Map trees');
+  if (ok) toast(`Spreadsheet saved: ${plural(rows.length - 1, 'tree')}.`);
+}
+$('#csvBtn').onclick = exportCsv;
+
+/* gentle backup reminders */
+function renderBackupInfo() {
+  const el = $('#backupInfo'); if (!el) return;
+  el.textContent = lastBackup
+    ? `Last backup on this device: ${fmtDay(lastBackup)}${changes ? ` (${plural(changes, 'change')} since)` : ''}.`
+    : 'No backup made on this device yet.';
+}
+function noteChange() {
+  changes++; setMeta('changes', changes);
+  maybeRemind();
+}
+function maybeRemind() {
+  const day = 864e5, now = Date.now();
+  if (mode || now - lastNag < day) return;
+  const due = changes >= 25 || (changes >= 5 && now - lastBackup > 30 * day);
+  if (!due) return;
+  lastNag = now; setMeta('lastNag', now);
+  setTimeout(() => toast(lastBackup
+      ? `Time for a backup: ${plural(changes, 'change')} since ${fmtDay(lastBackup)}.`
+      : `Back up your map? You've made ${plural(changes, 'change')} with no backup yet.`, 'Back up', exportAll, 10000), 3500);
+}
+$('#exportBtn').onclick = exportAll;
+$('#importBtn').onclick = () => $('#importIn').click();
+/* backups are web pages (with the data tucked inside) or, from older versions, plain .json files */
+function readBackup(text) {
+  if (!/^\s*</.test(text)) return JSON.parse(text);
+  const doc = new DOMParser().parseFromString(text, 'text/html');
+  const node = doc.getElementById('orchard-map-data');
+  if (!node) return null;
+  const data = JSON.parse(node.textContent);
+  data.photos = [...doc.querySelectorAll('img[data-photo]')].map(img => ({id:img.dataset.photo, treeId:img.dataset.tree, t:+img.dataset.t, blob:img.getAttribute('src'), thumb:null}));
+  return data;
+}
+$('#importIn').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  let data;
+  try { data = readBackup(await f.text()); if (!data || data.app !== 'orchard-map' || !Array.isArray(data.trees)) throw new Error(); }
+  catch (err) { toast("That file isn't an Orchard Map backup."); return; }
+  const inMaps = (Array.isArray(data.maps) ? data.maps : []).filter(m => m && m.id).map(m => ({
+    id:String(m.id), name:String(m.name || 'Map').slice(0, 40), kind:m.kind === 'explore' ? 'explore' : 'orchard',
+    created:+m.created || Date.now(), home:validView(m.home), view:validView(m.view)}));
+  const mapsText = inMaps.length ? plural(inMaps.length, 'map') + ', ' : '';
+  const how = await ask('Restore backup?', `The file has ${mapsText}${plural(data.trees.length, 'tree')} and ${plural((data.photos || []).length, 'photo')}. Merge keeps what's on this device and adds or updates what's in the file. Replace wipes this device's maps first.`,
+    [{label:'Cancel', value:null}, {label:'Replace', value:'replace', kind:'danger'}, {label:'Merge', value:'merge', kind:'primary'}]);
+  if (!how) return;
+  toast('Restoring…', null, null, 10000);
+  try {
+    map.closePopup(); closeSheet(); closeDrawer();
+    let fallback = curId;
+    if (how === 'replace') {
+      await DB.clearAll();
+      for (const m of markers.values()) m.remove();
+      markers.clear(); trees.clear();
+      maps = inMaps.length ? inMaps : [newMapObj('Home orchard', 'orchard'), newMapObj('Fruit exploring', 'explore')];
+      fallback = maps[0].id;
+      curId = maps.some(m => m.id === data.currentMap) ? String(data.currentMap) : maps[0].id;
+    } else {
+      for (const m of inMaps) { const i = maps.findIndex(x => x.id === m.id); if (i >= 0) maps[i] = m; else maps.push(m); }
+    }
+    const legacyHome = validView(data.home);
+    if (legacyHome) { const fm = maps.find(m => m.id === fallback); if (fm && !fm.home) fm.home = legacyHome; }
+    await saveMaps(); await setMeta('currentMap', curId);
+    for (const t of data.trees) {
+      if (typeof t.lat !== 'number' || typeof t.lng !== 'number' || !t.id) continue;
+      const clean = {id:String(t.id), mapId:maps.some(m => m.id === String(t.mapId)) ? String(t.mapId) : fallback,
+        lat:t.lat, lng:t.lng, label:String(t.label || ''), fruit:String(t.fruit || ''), variety:String(t.variety || ''),
+        rootstock:String(t.rootstock || ''), planted:String(t.planted || ''), ripens:String(t.ripens || ''),
+        checked:/^\d{4}-\d{2}-\d{2}$/.test(t.checked || '') ? t.checked : '',
+        status:STATUS.some(s => s.k === t.status) ? t.status : 'healthy',
+        notes:Array.isArray(t.notes) ? t.notes.map(n => ({id:String(n.id || uid()), t:+n.t || Date.now(), text:String(n.text || '')})) : [],
+        created:+t.created || Date.now(), updated:+t.updated || Date.now()};
+      await DB.put('trees', clean);
+      trees.set(clean.id, clean);
+    }
+    for (const p of data.photos || []) {
+      if (!p.id || !p.treeId || typeof p.blob !== 'string' || !p.blob.startsWith('data:image/')) continue;
+      const blob = await (await fetch(p.blob)).blob();
+      let thumb = typeof p.thumb === 'string' && p.thumb.startsWith('data:image/') ? await (await fetch(p.thumb)).blob() : null;
+      if (!thumb) { try { thumb = await toJpeg(await loadImg(blob), 400, .75); } catch (err) { thumb = null; } }
+      await DB.put('photos', {id:String(p.id), treeId:String(p.treeId), t:+p.t || Date.now(), blob, thumb});
+    }
+    askPersist(); drawMarkers(); renderChip(); showMapView();
+    toast(`Restored ${plural(data.trees.length, 'tree')}.`);
+  } catch (err) { toast('Restore stopped partway: ' + err.message, null, null, 8000); }
+});
+
+/* start over: clears the current map after a confirmation (with an optional backup first) */
+async function startOver() {
+  closeDrawer();
+  const m = cur(), ts = curTrees(), n = ts.length;
+  const others = maps.length > 1 ? ' Your other maps aren\'t touched.' : '';
+  let choice = await ask(`Start “${m.name}” over?`, n
+      ? `This deletes ${n === 1 ? 'the 1 tree' : 'all ' + plural(n, 'tree')} on this map, with their notes and photos.${others} Back up first if you might want them later.`
+      : `This clears this map's saved home spot so you can start fresh.${others}`,
+    n ? [{label:'Cancel', value:null}, {label:'Back up first', value:'backup'}, {label:'Start over', value:'reset', kind:'danger solid'}]
+      : [{label:'Cancel', value:null}, {label:'Start over', value:'reset', kind:'danger solid'}]);
+  if (choice === 'backup') {
+    if (!(await exportAll())) return;
+    choice = await ask('Backup made. Start over now?', `${m.name} will be cleared from this device.`,
+      [{label:'Not now', value:null}, {label:'Start over', value:'reset', kind:'danger solid'}]);
+  }
+  if (choice !== 'reset') return;
+  map.closePopup();
+  if (mode === 'add') { addedThisRun = []; endAdd(); }
+  closeSheet();
+  if (!$('#lightbox').hidden) closeLightbox();
+  for (const t of ts) await removeTree(t.id);
+  m.home = null; await saveMaps();
+  $('#homeBtn').hidden = true;
+  $('#listQ').value = '';
+  if (!trees.size) { await DB.del('meta', 'welcomed').catch(() => {}); $('#welcome').hidden = false; }
+  toast(`${m.name} is empty now.`);
+}
+$('#resetBtn').onclick = startOver;
+
+/* ---------- wiring ---------- */
+renderChip();
+$('#addBtn').onclick = startAdd;
+$('#locBtn').onclick = () => { if (watchId !== null) stopLocate(); else startLocate(); };
+$('#zoomIn').onclick = () => map.zoomIn();
+$('#zoomOut').onclick = () => map.zoomOut();
+$('#welcomeOk').onclick = () => { $('#welcome').hidden = true; setMeta('welcomed', true); };
+if (!trees.size && !(await getMeta('welcomed'))) $('#welcome').hidden = false;
+maybeRemind();
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (!$('#dialog').hidden) return;
+  if (!$('#lightbox').hidden) closeLightbox();
+  else if (!$('#mapsPanel').hidden) closeMaps();
+  else if (!$('#drawer').hidden) closeDrawer();
+  else if (mode === 'add') endAdd();
+  else if (!$('#sheet').hidden) closeSheet();
+});
+document.addEventListener('keydown', e => {
+  if ($('#lightbox').hidden) return;
+  if (e.key === 'ArrowLeft') openLightbox(lbIdx - 1);
+  if (e.key === 'ArrowRight') openLightbox(lbIdx + 1);
+});
+addEventListener('offline', () => toast("You're offline. Pins, notes and photos still save on this phone. Keep this page open until you have signal again.", null, null, 7000));
+addEventListener('online', () => toast('Back online.'));
+})();
+</script>
+
+
+<script>
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>

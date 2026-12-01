@@ -55,7 +55,6 @@ Everything here is free to use:
 - **Satellite imagery:** Esri World Imagery, free for non-commercial use with attribution. Detail varies by area, and some rural places get blurry past a certain zoom.
 - **Address search:** OpenStreetMap Nominatim. It's free for light use (about one search per second), which is plenty for this app.
 
-If this ever turns into a commercial product with heavy traffic, check those providers' terms. You may need to switch to a paid imagery key.
 
 ## Files
 

@@ -1,7 +1,7 @@
 // Orchard Map service worker: keeps the app itself available with weak or no signal.
 // Your trees, notes and photos live in the browser's IndexedDB, not here.
 // Satellite tiles and address search are not stored by the app; they need a connection.
-const CACHE = 'orchard-map-v3';
+const CACHE = 'orchard-map-v4';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 const LIBS = [
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',

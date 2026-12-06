@@ -180,7 +180,7 @@ textarea{resize:vertical;min-height:70px}
 .dialog .row{justify-content:flex-end}
 .toast{position:fixed;z-index:1200;left:50%;top:calc(var(--st) + 112px);transform:translate(-50%,-10px);opacity:0;pointer-events:none;background:#17201a;color:#fff;padding:10px 12px 10px 16px;border-radius:12px;font-size:15px;display:flex;align-items:center;gap:12px;transition:.2s;box-shadow:var(--shadow);max-width:calc(100% - 24px)}
 .toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
-.toast button{border:0;background:#ffcf3f;color:#17201a;font-weight:700;border-radius:8px;min-height:34px;padding:0 10px}
+.toast button{border:0;background:#ffcf3f;color:#17201a;font-weight:700;border-radius:8px;min-height:34px;padding:0 10px;flex:none;white-space:nowrap}
 .fatal{position:fixed;inset:0;z-index:2000;display:grid;place-items:center;padding:30px;text-align:center;background:var(--leaf);color:#fff}
 .leaflet-control-attribution{font-size:10px;margin-bottom:var(--sb)!important}
 
@@ -219,6 +219,32 @@ textarea{resize:vertical;min-height:70px}
 .dialog p:empty{display:none}
 .pop-x{color:var(--muted);font-size:12px}
 input[type=date]{min-height:44px;-webkit-appearance:none;appearance:none}
+
+/* multi-grafted trees */
+.pin.multi{box-shadow:0 0 0 2px #1f3d2b,0 1px 4px rgba(0,0,0,.55)}
+.pin.multi.sel{box-shadow:0 0 0 3px #ffcf3f,0 2px 8px rgba(0,0,0,.6)}
+.goff{font-size:13px;color:var(--muted);margin:2px 0 0}
+.goff:empty{display:none}
+.gfilter{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0 4px}
+.gfilter button{min-height:38px;border-radius:10px;border:1px solid var(--line);background:var(--field);font-size:13px;font-weight:600}
+.gfilter button[aria-pressed=true]{background:var(--leaf);border-color:var(--leaf);color:#fff}
+.gsvg{display:block;width:100%;height:auto;touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:crosshair}
+.gsvg .ghit{touch-action:none;cursor:grab}
+.ghint{font-size:13px;color:var(--muted);text-align:center;margin:0 0 8px}
+.glist{list-style:none;margin:0;padding:0}
+.glist button{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:10px 6px;min-height:46px;font-size:15px;border-radius:0}
+.glist button.on{background:var(--field)}
+.glist small{color:var(--muted);font-size:13px;white-space:nowrap}
+.glist small.bad{color:var(--problem)}
+.glist .empty{padding:8px 0}
+.gedit{background:var(--field);border-radius:12px;padding:12px;margin:0 0 10px;display:grid;gap:10px}
+.gedit label{display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--muted)}
+.gedit input[type=text]{background:var(--bg)}
+.gedit-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.gl{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:0 0 4px}
+.gseg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.gseg button{min-height:42px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:14px;font-weight:600}
+.gseg button[aria-checked=true]{background:var(--leaf);border-color:var(--leaf);color:#fff}
 </style>
 </head>
 <body>
@@ -296,6 +322,27 @@ input[type=date]{min-height:44px;-webkit-appearance:none;appearance:none}
       <label data-kinds="explore">Ripens<input type="text" id="fRipens" placeholder="e.g. Late August"></label>
       <label data-kinds="explore">Last checked<input type="date" id="fChecked"></label>
       <div class="status" id="fStatus" role="radiogroup" aria-label="Tree health"></div>
+    </section>
+    <section id="graftSec" data-kinds="orchard">
+      <label class="switch"><input type="checkbox" id="fMulti"> Multi-grafted tree</label>
+      <p id="graftOff" class="goff"></p>
+      <div id="graftBox" hidden>
+        <div class="gfilter" id="gFilter" role="group" aria-label="Show grafts at height">
+          <button type="button" data-h="all">All</button><button type="button" data-h="low">Low</button><button type="button" data-h="mid">Middle</button><button type="button" data-h="top">Top</button>
+        </div>
+        <div id="graftWrap"></div>
+        <p class="ghint">Tap around the trunk to add a graft. Drag an arrow to turn it, or tap it to edit.</p>
+        <div id="graftEdit" class="gedit" hidden>
+          <div class="gedit-head"><b id="gDir"></b><button type="button" id="gDone" class="btn sm primary">Done</button></div>
+          <label>Variety<input type="text" id="gVar" list="varietyList" maxlength="60" placeholder="e.g. Liberty"></label>
+          <div><span class="gl">Height on the tree</span><div class="gseg" id="gHeight" role="radiogroup" aria-label="Height on the tree"><button type="button" role="radio" data-v="low">Low</button><button type="button" role="radio" data-v="mid">Middle</button><button type="button" role="radio" data-v="top">Top</button></div></div>
+          <div><span class="gl">Status</span><div class="gseg" id="gStatus" role="radiogroup" aria-label="Graft status"><button type="button" role="radio" data-v="took">Took</button><button type="button" role="radio" data-v="failed">Failed</button><button type="button" role="radio" data-v="removed">Removed</button></div></div>
+          <label>Year grafted<input type="text" id="gYear" inputmode="numeric" maxlength="10" placeholder="e.g. 2025"></label>
+          <label>Note<input type="text" id="gNote" maxlength="300" placeholder="e.g. Scion from the old barn tree"></label>
+          <button type="button" id="gDel" class="btn sm danger">Delete graft</button>
+        </div>
+        <ul id="graftList" class="glist"></ul>
+      </div>
     </section>
     <section>
       <h3>Notes</h3>
@@ -583,11 +630,54 @@ function showMapView() {
 if (cur().view || curTrees().length) showMapView(); else map.setView([30, -30], 3);
 map.on('moveend', debounce(() => { const c = map.getCenter(), m = cur(); if (m) { m.view = {lat:c.lat, lng:c.lng, z:map.getZoom()}; saveMaps(); } }, 700));
 
+/* ---------- multi-grafted trees (orchard maps only) ---------- */
+const DIR8 = b => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(b / 45) % 8];
+const GCOL = {took:'#3a9748', failed:'#d0392a', removed:'#7b7873'};
+const HTAG = {low:'L', mid:'M', top:'T'}, HNAME = {low:'Low', mid:'Middle', top:'Top'}, SNAME = {took:'Took', failed:'Failed', removed:'Removed'};
+const isMulti = t => !!t.multi && (t.grafts || []).length > 0;
+function graftNames(t, max = 3) {
+  const names = [...new Set((t.grafts || []).filter(g => g.s !== 'removed').map(g => (g.v || '').trim()).filter(Boolean))];
+  return names.length > max ? names.slice(0, max).join(', ') + ` +${names.length - max}` : names.join(', ');
+}
+/* top-down drawing of a tree's grafts; used in the app and in readable backups */
+function graftSvg(t, o = {}) {
+  const cx = 210, cy = 175, gs = t.grafts || [];
+  const P = (b, r) => [cx + r * Math.sin(b * Math.PI / 180), cy - r * Math.cos(b * Math.PI / 180)];
+  const f = n => n.toFixed(1);
+  const ink = 'fill:var(--ink,#17201a)', soft = 'fill:var(--muted,#5b695f)';
+  const halo = 'paint-order:stroke;stroke:var(--bg,#ffffff);stroke-width:4px;stroke-linejoin:round';
+  let s = `<svg viewBox="0 0 420 340" class="gsvg" role="img" aria-label="Top-down map of this tree's grafts, north at the top" xmlns="http://www.w3.org/2000/svg">`;
+  s += `<circle cx="${cx}" cy="${cy}" r="118" fill="none" stroke="#888780" stroke-width="1" stroke-dasharray="4 5"/>`;
+  s += `<text x="${cx}" y="42" text-anchor="middle" style="${ink};font:700 30px system-ui,sans-serif;${halo}">N</text>`;
+  s += `<text x="340" y="196" text-anchor="middle" style="${soft};font:600 14px system-ui,sans-serif;${halo}">E</text>`;
+  s += `<text x="${cx + 18}" y="318" text-anchor="middle" style="${soft};font:600 14px system-ui,sans-serif;${halo}">S</text>`;
+  s += `<text x="80" y="196" text-anchor="middle" style="${soft};font:600 14px system-ui,sans-serif;${halo}">W</text>`;
+  for (const g of gs) {
+    const dim = o.filter && o.filter !== 'all' && g.h !== o.filter, sel = o.sel === g.id;
+    const col = GCOL[g.s] || GCOL.took, rad = g.b * Math.PI / 180;
+    const [x1, y1] = P(g.b, 30), [x2, y2] = P(g.b, 86), [hx, hy] = P(g.b, 98), [tx, ty] = P(g.b, 108), [lx, ly] = P(g.b, 125);
+    const px = Math.cos(rad) * 7, py = Math.sin(rad) * 7;
+    const sn = Math.sin(rad), an = sn > 0.35 ? 'start' : sn < -0.35 ? 'end' : 'middle';
+    const dash = g.s === 'failed' ? ' stroke-dasharray="7 5"' : g.s === 'removed' ? ' stroke-dasharray="2 5"' : '';
+    const name = (g.v || '').trim() || 'Unnamed';
+    s += `<g data-g="${esc(g.id)}" opacity="${dim ? 0.18 : 1}">`;
+    s += `<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}" stroke="${col}" stroke-width="${sel ? 5.5 : 3.5}" stroke-linecap="round"${dash}/>`;
+    s += `<polygon points="${f(hx)},${f(hy)} ${f(x2 + px)},${f(y2 + py)} ${f(x2 - px)},${f(y2 - py)}" fill="${col}"/>`;
+    s += `<circle cx="${f(tx)}" cy="${f(ty)}" r="9.5" stroke="${col}" stroke-width="${sel ? 2.5 : 1.5}" style="fill:var(--bg,#ffffff)"/>`;
+    s += `<text x="${f(tx)}" y="${f(ty + 4)}" text-anchor="middle" style="${ink};font:700 11px system-ui,sans-serif">${HTAG[g.h] || 'M'}</text>`;
+    s += `<text x="${f(lx)}" y="${f(ly + 5)}" text-anchor="${an}" style="${ink};font:${sel ? 700 : 600} 13px system-ui,sans-serif;${halo}">${esc(name.length > 16 ? name.slice(0, 15) + '…' : name)}</text>`;
+    if (o.interactive) { const [ex, ey] = P(g.b, 132); s += `<line class="ghit" x1="${f(x1)}" y1="${f(y1)}" x2="${f(ex)}" y2="${f(ey)}" stroke="transparent" stroke-width="22"/>`; }
+    s += '</g>';
+  }
+  s += `<circle cx="${cx}" cy="${cy}" r="26" fill="#8a5a3b"/><text x="${cx}" y="${cy + 4}" text-anchor="middle" style="fill:#ffffff;font:600 11px system-ui,sans-serif">trunk</text>`;
+  return s + '</svg>';
+}
 /* ---------- pins ---------- */
 function pinIcon(t) {
   const cls = ['pin', 's-' + (t.status || 'healthy')];
   if (t.id === current) cls.push('sel');
   if (t.id === current && mode === 'move') cls.push('moving');
+  if (isMulti(t) && cur().kind === 'orchard') cls.push('multi');
   return L.divIcon({className:'pinwrap', iconSize:null, html:`<div class="${cls.join(' ')}">${esc((t.label || '•').slice(0, 6))}</div>`});
 }
 function addMarker(t) {
@@ -610,6 +700,7 @@ drawMarkers();
 /* what to show under a tree's name, depending on the kind of map */
 function treeDetail(t) {
   if (cur().kind === 'explore') return [t.fruit, t.variety].filter(Boolean).join(' · ');
+  if (isMulti(t)) return 'Multi-graft: ' + (graftNames(t) || plural(t.grafts.length, 'graft'));
   return t.variety || '';
 }
 function treeExtra(t) {
@@ -784,12 +875,12 @@ $('#fStatus').innerHTML = STATUS.map(s => `<button type="button" role="radio" da
 
 function fillDatalists() {
   const uniq = (f, extra = []) => [...new Set([...trees.values()].map(t => (t[f] || '').trim()).filter(Boolean).concat(extra))].sort();
-  $('#varietyList').innerHTML = uniq('variety').map(v => `<option value="${esc(v)}">`).join('');
+  $('#varietyList').innerHTML = uniq('variety', [...trees.values()].flatMap(t => (t.grafts || []).map(g => (g.v || '').trim()).filter(Boolean))).map(v => `<option value="${esc(v)}">`).join('');
   $('#rootList').innerHTML = uniq('rootstock').map(v => `<option value="${esc(v)}">`).join('');
   $('#fruitList').innerHTML = uniq('fruit', FRUITS).map(v => `<option value="${esc(v)}">`).join('');
 }
 function showFieldsFor(kind) {
-  for (const l of $$('.fields label[data-kinds]')) l.hidden = !l.dataset.kinds.split(' ').includes(kind);
+  for (const l of $$('#sheet [data-kinds]')) l.hidden = !l.dataset.kinds.split(' ').includes(kind);
   $('#fVariety').placeholder = kind === 'explore' ? 'If known' : 'e.g. Honeycrisp';
 }
 function renderHead(t) {
@@ -828,6 +919,7 @@ async function openSheet(id) {
   for (const [el, key] of Object.entries(fieldMap)) $('#' + el).value = t[key] || '';
   $('#noteText').value = '';
   fillDatalists(); renderHead(t); renderNotes(t);
+  dropEmptyNew(); gSel = null; gFilter = 'all'; renderGrafts();
   $('#sheet').hidden = false; document.body.classList.add('sheet-open');
   $('.sheet-body').scrollTop = 0;
   await renderPhotos(id);
@@ -839,6 +931,7 @@ async function openSheet(id) {
   } else if (!map.getBounds().contains([t.lat, t.lng])) map.panTo([t.lat, t.lng]);
 }
 function closeSheet() {
+  dropEmptyNew();
   if (mode === 'move') endMove();
   const id = current; current = null;
   if (id) refreshPin(id);
@@ -876,6 +969,106 @@ $('#notes').addEventListener('click', async e => {
   t.notes = t.notes.filter(n => n.id !== b.dataset.note);
   saveTree(t); renderNotes(t);
 });
+
+/* ---------- multi-grafted trees: the editor ---------- */
+let gFilter = 'all', gSel = null, gDrag = null, gNew = null;
+/* a graft that was just added by a tap and left without a variety is removed again (stray taps) */
+function dropEmptyNew(keepId) {
+  if (!gNew || gNew.id === keepId) return;
+  const t = trees.get(gNew.tree), g = t && (t.grafts || []).find(x => x.id === gNew.id);
+  gNew = null;
+  if (g && !(g.v || '').trim()) { t.grafts = t.grafts.filter(x => x !== g); saveTree(t); refreshPin(t.id); }
+}
+const curTree = () => trees.get(current);
+const selGraft = () => { const t = curTree(); return t && (t.grafts || []).find(g => g.id === gSel); };
+function renderGrafts(keepEditor) {
+  const t = curTree(); if (!t) return;
+  const on = cur().kind === 'orchard' && !!t.multi;
+  $('#fMulti').checked = !!t.multi;
+  $('#graftBox').hidden = !on;
+  const saved = (t.grafts || []).length;
+  $('#graftOff').textContent = !t.multi && saved ? `${plural(saved, 'graft')} saved. Tick the box to show them.` : '';
+  if (!on) { $('#graftEdit').hidden = true; return; }
+  $('#graftWrap').innerHTML = graftSvg(t, {filter:gFilter, sel:gSel, interactive:true});
+  for (const b of $('#gFilter').children) b.setAttribute('aria-pressed', String(b.dataset.h === gFilter));
+  const gs = [...(t.grafts || [])].sort((a, b) => a.b - b.b);
+  $('#graftList').innerHTML = gs.length
+    ? gs.map(g => `<li><button type="button" data-g="${esc(g.id)}"${g.id === gSel ? ' class="on"' : ''}><span><b>${DIR8(g.b)}</b> · ${esc((g.v || '').trim() || 'Unnamed')}</span><small${g.s === 'failed' ? ' class="bad"' : ''}>${[g.y, SNAME[g.s].toLowerCase(), HNAME[g.h]].filter(Boolean).map(esc).join(' · ')}</small></button></li>`).join('')
+    : '<li class="empty">No grafts yet. Tap around the trunk to add one.</li>';
+  if (!keepEditor) renderGraftEdit();
+  else { const g = selGraft(); if (g) $('#gDir').textContent = `${DIR8(g.b)} branch (${Math.round(g.b)}°)`; }
+}
+function renderGraftEdit() {
+  const g = selGraft();
+  $('#graftEdit').hidden = !g;
+  if (!g) return;
+  $('#gDir').textContent = `${DIR8(g.b)} branch (${Math.round(g.b)}°)`;
+  $('#gVar').value = g.v || ''; $('#gYear').value = g.y || ''; $('#gNote').value = g.n || '';
+  for (const b of $('#gHeight').children) b.setAttribute('aria-checked', String(b.dataset.v === g.h));
+  for (const b of $('#gStatus').children) b.setAttribute('aria-checked', String(b.dataset.v === g.s));
+}
+function graftChanged(t, redrawPin) { saveTree(t); if (redrawPin) refreshPin(t.id); renderGrafts(true); }
+$('#fMulti').addEventListener('change', e => {
+  const t = curTree(); if (!t) return;
+  t.multi = e.target.checked; if (!t.grafts) t.grafts = [];
+  gSel = null; saveTree(t); refreshPin(t.id); renderGrafts();
+});
+$('#gFilter').addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (!b) return; gFilter = b.dataset.h; renderGrafts(true); });
+$('#graftList').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b) return; dropEmptyNew(b.dataset.g); gSel = gSel === b.dataset.g ? null : b.dataset.g; renderGrafts(); });
+$('#gDone').onclick = () => { dropEmptyNew(); gSel = null; renderGrafts(); $('#graftWrap').scrollIntoView({block:'nearest', behavior:'smooth'}); };
+for (const [el, key] of [['#gVar', 'v'], ['#gYear', 'y'], ['#gNote', 'n']]) {
+  $(el).addEventListener('input', e => { const t = curTree(), g = selGraft(); if (!t || !g) return; g[key] = e.target.value; graftChanged(t, key === 'v'); });
+}
+for (const [el, key] of [['#gHeight', 'h'], ['#gStatus', 's']]) {
+  $(el).addEventListener('click', e => {
+    const b = e.target.closest('[data-v]'), t = curTree(), g = selGraft(); if (!b || !t || !g) return;
+    g[key] = b.dataset.v; graftChanged(t, true); renderGraftEdit();
+  });
+}
+$('#gDel').onclick = async () => {
+  const t = curTree(), g = selGraft(); if (!t || !g) return;
+  const ok = await ask(`Delete the ${DIR8(g.b)} graft${g.v ? ` (${g.v})` : ''}?`, 'It will be removed from this tree.', [{label:'Cancel', value:false}, {label:'Delete graft', value:true, kind:'danger solid'}]);
+  if (!ok) return;
+  t.grafts = t.grafts.filter(x => x.id !== g.id); gSel = null;
+  saveTree(t); refreshPin(t.id); renderGrafts();
+};
+/* tap around the trunk to add, drag an arrow to turn it, tap an arrow to edit it */
+const gWrap = $('#graftWrap');
+function gPoint(e) { const r = gWrap.querySelector('svg').getBoundingClientRect(); return [(e.clientX - r.left) * 420 / r.width, (e.clientY - r.top) * 340 / r.height]; }
+const gBearing = (x, y) => (Math.round(((Math.atan2(x - 210, -(y - 175)) * 180 / Math.PI + 360) % 360) / 5) * 5) % 360;
+gWrap.addEventListener('pointerdown', e => {
+  if (!gWrap.querySelector('svg')) return;
+  const hit = e.target.closest('[data-g]');
+  gDrag = {id:hit ? hit.dataset.g : null, x0:e.clientX, y0:e.clientY, moved:false};
+  if (gDrag.id) { try { gWrap.setPointerCapture(e.pointerId); } catch (err) {} e.preventDefault(); }
+});
+gWrap.addEventListener('pointermove', e => {
+  if (!gDrag || !gDrag.id) return;
+  if (!gDrag.moved && Math.hypot(e.clientX - gDrag.x0, e.clientY - gDrag.y0) < 6) return;
+  gDrag.moved = true;
+  const t = curTree(), g = t && (t.grafts || []).find(x => x.id === gDrag.id); if (!g) return;
+  const [x, y] = gPoint(e); g.b = gBearing(x, y); gSel = g.id;
+  renderGrafts(true);
+});
+gWrap.addEventListener('pointerup', e => {
+  const d = gDrag; gDrag = null; if (!d) return;
+  const t = curTree(); if (!t) return;
+  if (d.id) {
+    if (d.moved) { saveTree(t); renderGrafts(); }
+    else { dropEmptyNew(d.id); gSel = d.id; renderGrafts(); }
+    return;
+  }
+  if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) > 8) return;
+  const [x, y] = gPoint(e), r = Math.hypot(x - 210, y - 175);
+  if (r < 32 || r > 165) return;
+  dropEmptyNew();
+  if (!t.grafts) t.grafts = [];
+  const g = {id:uid(), b:gBearing(x, y), v:'', y:String(new Date().getFullYear()), s:'took', h:gFilter === 'all' ? 'mid' : gFilter, n:''};
+  t.grafts.push(g); gSel = g.id; gNew = {tree:t.id, id:g.id};
+  saveTree(t); refreshPin(t.id); noteChange(); renderGrafts();
+  setTimeout(() => $('#gVar').focus(), 60);
+});
+gWrap.addEventListener('pointercancel', () => { gDrag = null; });
 
 async function removeTree(id) {
   map.closePopup();
@@ -1086,11 +1279,12 @@ function renderList() {
     : 'no trees yet. Close this menu and tap Add tree.');
   const f = $('#listQ').value.trim().toLowerCase();
   const explore = cur().kind === 'explore';
-  const shown = all.filter(t => !f || [t.label, t.fruit, t.variety, t.rootstock, t.planted, t.ripens].join(' ').toLowerCase().includes(f))
+  const shown = all.filter(t => !f || [t.label, t.fruit, t.variety, t.rootstock, t.planted, t.ripens, ...(t.grafts || []).map(g => g.v)].join(' ').toLowerCase().includes(f))
     .sort((a, b) => (a.label || '').localeCompare(b.label || '', undefined, {numeric:true}));
   $('#treeList').innerHTML = shown.map(t => {
     const sub = explore
       ? ([t.fruit, t.variety].filter(Boolean).join(' · ') || 'Fruit not set') + (t.ripens ? ' · ripens ' + t.ripens : '')
+      : isMulti(t) ? 'Multi-graft: ' + (graftNames(t, 4) || plural(t.grafts.length, 'graft')) + (t.rootstock ? ' on ' + t.rootstock : '')
       : ([t.variety, t.rootstock].filter(Boolean).join(' on ') || 'No variety yet');
     const nn = (t.notes || []).length;
     return `<li><button data-id="${esc(t.id)}"><span class="dot s-${esc(t.status)}"></span>
@@ -1162,6 +1356,10 @@ async function buildBackupPage() {
       const rows = (FIELDS[m.kind] || FIELDS.orchard).map(([k, name]) => t[k] ? `<dt>${name}</dt><dd>${esc(k === 'checked' ? fmtISO(t[k]) : t[k])}</dd>` : '').join('');
       parts.push(`<article><h3>${esc(t.label || 'Untitled tree')} <span class="st st-${esc(t.status)}">${statusName(t.status)}</span></h3>`);
       if (rows) parts.push(`<dl>${rows}</dl>`);
+      if (m.kind === 'orchard' && isMulti(t)) {
+        parts.push(`<div class="graft">${graftSvg(t)}</div><ul class="glist">` + [...t.grafts].sort((a, b) => a.b - b.b).map(g =>
+          `<li><b>${DIR8(g.b)}</b> (${Math.round(g.b)}°) · ${esc((g.v || '').trim() || 'Unnamed')} · ${HNAME[g.h] || 'Middle'} · ${esc([g.y, (SNAME[g.s] || 'Took').toLowerCase()].filter(Boolean).join(' · '))}${g.n ? ' · ' + esc(g.n) : ''}</li>`).join('') + '</ul>');
+      }
       parts.push(`<p class="loc"><a href="${gmaps(t)}">Open this spot in Google Maps</a> · ${t.lat.toFixed(6)}, ${t.lng.toFixed(6)} · added ${esc(fmtDay(t.created))}</p>`);
       for (const p of photosBy.get(t.id) || []) {
         parts.push(`<figure><img data-photo="${esc(p.id)}" data-tree="${esc(t.id)}" data-t="${+p.t}" src="${await toDataUrl(p.blob)}" alt="Photo of ${esc(t.label)}"><figcaption>${esc(fmtDay(p.t))}</figcaption></figure>`);
@@ -1197,6 +1395,8 @@ figcaption{font-size:12px;color:#5b695f}
 .notes{list-style:none;margin:8px 0 0;padding:0}
 .notes li{background:#f3f6f2;border-radius:10px;padding:8px 10px;margin-top:6px;white-space:pre-wrap;overflow-wrap:anywhere}
 .notes time{display:block;font-size:12px;font-weight:600;color:#5b695f}
+.graft svg{display:block;width:100%;max-width:420px;margin:6px auto}
+.glist{margin:4px 0 0;padding-left:18px;font-size:14px}
 </style></head><body><main>
 <header><h1>Orchard Map backup</h1>
 <p>Saved ${esc(fmtWhen(saved))}: ${plural(maps.length, 'map')}, ${plural(ts.length, 'tree')}, ${plural(ps.length, 'photo')}.</p>
@@ -1227,7 +1427,7 @@ async function exportAll() {
 
 /* spreadsheet of every tree on every map (no photos) */
 async function exportCsv() {
-  const cols = ['Map', 'Map type', 'Label', 'Status', 'Fruit', 'Variety', 'Rootstock', 'Planted', 'Ripens', 'Last checked', 'Latitude', 'Longitude', 'Google Maps link', 'Notes', 'Photos', 'Added'];
+  const cols = ['Map', 'Map type', 'Label', 'Status', 'Fruit', 'Variety', 'Rootstock', 'Planted', 'Ripens', 'Last checked', 'Latitude', 'Longitude', 'Google Maps link', 'Notes', 'Photos', 'Added', 'Graft direction', 'Graft height', 'Graft year', 'Graft status', 'Graft note'];
   const cell = v => {
     let x = String(v ?? '');
     if (/^[=+@\t\r]/.test(x) || (/^-/.test(x) && isNaN(x))) x = "'" + x;   // keep spreadsheets from treating text as formulas
@@ -1239,11 +1439,14 @@ async function exportCsv() {
   const rows = [cols];
   for (const m of maps) {
     for (const t of treesIn(m.id).sort(byLabel)) {
-      rows.push([m.name, KINDS[m.kind] || KINDS.orchard, t.label, statusName(t.status), t.fruit, t.variety, t.rootstock, t.planted, t.ripens, t.checked,
-        t.lat.toFixed(6), t.lng.toFixed(6), gmaps(t), (t.notes || []).map(n => fmtDay(n.t) + ': ' + n.text).join(' | '), photoCount.get(t.id) || 0, fmtDay(t.created)]);
+      const row = variety => [m.name, KINDS[m.kind] || KINDS.orchard, t.label, statusName(t.status), t.fruit, variety, t.rootstock, t.planted, t.ripens, t.checked,
+        t.lat.toFixed(6), t.lng.toFixed(6), gmaps(t), (t.notes || []).map(n => fmtDay(n.t) + ': ' + n.text).join(' | '), photoCount.get(t.id) || 0, fmtDay(t.created)];
+      if (m.kind === 'orchard' && isMulti(t)) {
+        for (const g of [...t.grafts].sort((a, b) => a.b - b.b)) rows.push([...row(g.v), `${DIR8(g.b)} (${Math.round(g.b)}°)`, HNAME[g.h] || 'Middle', g.y, SNAME[g.s] || 'Took', g.n]);
+      } else rows.push([...row(t.variety), '', '', '', '', '']);
     }
   }
-  const csv = '\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n');
+  const csv = String.fromCharCode(0xFEFF) + rows.map(r => r.map(cell).join(',')).join('\r\n');
   const ok = await saveFile(new Blob([csv], {type:'text/csv'}), `orchard-map-trees-${todayISO()}.csv`, 'Orchard Map trees');
   if (ok) toast(`Spreadsheet saved: ${plural(rows.length - 1, 'tree')}.`);
 }
@@ -1318,6 +1521,10 @@ $('#importIn').addEventListener('change', async e => {
         rootstock:String(t.rootstock || ''), planted:String(t.planted || ''), ripens:String(t.ripens || ''),
         checked:/^\d{4}-\d{2}-\d{2}$/.test(t.checked || '') ? t.checked : '',
         status:STATUS.some(s => s.k === t.status) ? t.status : 'healthy',
+        multi:!!t.multi,
+        grafts:Array.isArray(t.grafts) ? t.grafts.filter(g => g && isFinite(+g.b)).map(g => ({id:String(g.id || uid()), b:((+g.b % 360) + 360) % 360,
+          v:String(g.v || '').slice(0, 60), y:String(g.y || '').slice(0, 10), s:['took', 'failed', 'removed'].includes(g.s) ? g.s : 'took',
+          h:['low', 'mid', 'top'].includes(g.h) ? g.h : 'mid', n:String(g.n || '').slice(0, 300)})) : [],
         notes:Array.isArray(t.notes) ? t.notes.map(n => ({id:String(n.id || uid()), t:+n.t || Date.now(), text:String(n.text || '')})) : [],
         created:+t.created || Date.now(), updated:+t.updated || Date.now()};
       await DB.put('trees', clean);
